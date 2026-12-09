@@ -3,7 +3,18 @@
 Software for a one-meter-tall classroom robot on a Jetson Orin Nano. It runs fully offline.
 `SPEC.md` is the source of truth for what it does and in what order it gets built.
 
-Status: milestone 0 (skeleton). The event bus, config loading and CLI exist. No device modules yet.
+Status: milestone 1 (face). `classbot run --profile sim` opens an 800x480 window with the animated
+face. Vision, the voice loop and personality come next, then driving once the robot is built.
+
+## Face window keys
+
+| Key | What it does |
+| --- | --- |
+| `1` to `8` | Preview an expression: idle, listening, thinking, talking, happy, confused, sleepy, alarmed |
+| `Tab` | Show or hide the status strip (battery, state, last transcript) |
+| `Esc` | Quit |
+
+On a machine with no screen, set `SDL_VIDEODRIVER=dummy` to run without a window.
 
 ## Laptop setup
 

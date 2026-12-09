@@ -11,10 +11,13 @@ from pathlib import Path
 
 from classbot.bus import Bus
 from classbot.config import Config, ConfigError, load_config
+from classbot.events import ShutdownRequested
+from classbot.face import Face
 
 log = logging.getLogger("classbot")
 
 EXIT_OK = 0
+EXIT_FAILED = 1
 EXIT_USAGE = 2
 
 
@@ -42,10 +45,10 @@ def _build_parser() -> argparse.ArgumentParser:
     run.set_defaults(func=_cmd_run)
 
     teleop = commands.add_parser("teleop", parents=[common], help="keyboard or gamepad driving")
-    teleop.set_defaults(func=_not_yet("teleop", "milestone 1"))
+    teleop.set_defaults(func=_not_yet("teleop", "the Drive milestone"))
 
     doctor = commands.add_parser("doctor", parents=[common], help="device, memory, network checks")
-    doctor.set_defaults(func=_not_yet("doctor", "the first device module (milestone 1)"))
+    doctor.set_defaults(func=_not_yet("doctor", "a later milestone"))
     return parser
 
 
@@ -66,26 +69,43 @@ def _cmd_run(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"classbot: config error: {exc}", file=sys.stderr)
         return EXIT_USAGE
-    asyncio.run(_run(config, args.duration))
+    try:
+        asyncio.run(_run(config, args.duration))
+    except Exception:
+        log.exception("stopped by an error")
+        return EXIT_FAILED
     return EXIT_OK
 
 
 async def _run(config: Config, duration: float | None) -> None:
-    """Start the bus and wait for Ctrl-C, SIGTERM, or the duration to pass."""
+    """Start every module and wait for Ctrl-C, SIGTERM, a shutdown request, or the duration."""
     bus = Bus()
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
+
+    async def on_shutdown(event: ShutdownRequested) -> None:
+        log.info("shutdown requested: %s", event.reason)
+        stop.set()
+
+    bus.subscribe(ShutdownRequested, on_shutdown)
+    face = Face(bus, config.face)
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, stop.set)
         except NotImplementedError:  # Windows: Ctrl-C raises KeyboardInterrupt instead
             pass
 
+    stopper = asyncio.create_task(stop.wait(), name="stop")
+    tasks = [stopper, asyncio.create_task(face.run(), name="face")]
     log.info("%s started, profile %s", config.robot.name, config.profile)
     try:
-        await asyncio.wait_for(stop.wait(), timeout=duration)
-    except asyncio.TimeoutError:
-        pass
+        done, _ = await asyncio.wait(tasks, timeout=duration, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()  # a module that crashed raises here
     finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        face.close()
         await bus.stop()
-        log.info("stopped cleanly")
+    log.info("stopped cleanly")
