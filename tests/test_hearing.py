@@ -204,7 +204,8 @@ def test_an_utterance_becomes_a_transcript_and_the_microphone_is_closed():
 
     recorder = run_hearing(scenario, factory, transcriber)
     assert recorder.of(Transcript) == [Transcript("what is the tallest mountain", 0.9)]
-    assert transcriber.heard_seconds[0] == pytest.approx(1.7, abs=0.2)
+    expected = 0.3 + 0.6 + HEARING.vad_end_silence_s  # lead-in, speech, closing pause
+    assert transcriber.heard_seconds[0] == pytest.approx(expected, abs=0.2)
     assert len(microphones) == 1 and microphones[0].closed  # not reopened after the transcript
 
 

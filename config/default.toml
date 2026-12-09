@@ -52,7 +52,8 @@ sample_rate = 16000
 chunk_ms = 30
 vad_threshold = 0.02              # loudness that counts as speech, 0 to 1. TODO: measure on robot
 vad_start_s = 0.09                # this much speech in a row starts an utterance
-vad_end_silence_s = 0.8           # this much quiet in a row ends it
+vad_end_silence_s = 1.1           # this much quiet in a row ends it. Shorter replies
+                                  # sooner but cuts people off when they pause to think
 vad_preroll_s = 0.3               # audio kept from just before speech started
 listen_timeout_s = 8.0            # give up if nobody speaks for this long
 max_utterance_s = 15
@@ -84,6 +85,9 @@ speaker_device = ""               # empty means the default speaker. TODO: measu
 wav_out = ""                      # where the "wav" driver writes the robot's own speech
 level_interval_ms = 50            # how often the mouth gets a loudness reading
 level_gain = 4.0                  # scales speech loudness into mouth opening
+lead_in_ms = 250                  # silence played first so the speaker can wake up without
+                                  # clipping the first word (Bluetooth needs the most)
+lead_in_idle_s = 2.0              # the lead-in is used after the speaker was quiet this long
 
 [face]
 fullscreen = false
