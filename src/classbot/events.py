@@ -116,3 +116,10 @@ class Expression(Event):
 class StateChanged(Event):
     from_state: str
     to_state: str
+
+
+@dataclass(frozen=True)
+class ShutdownRequested(Event):
+    """Ask the app to exit in order, for example when the face window is closed."""
+
+    reason: str
