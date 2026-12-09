@@ -1,0 +1,8 @@
+# Lines the robot says without the language model. Everything here must suit ages 11 to 14.
+
+# Said when the model cannot be reached or takes too long (SPEC B8).
+model_unavailable = [
+    "My brain is taking a little break. Please ask me again in a moment.",
+    "Hmm, I lost my train of thought. Could you try me again later?",
+    "I can't think of an answer right now. Let's try again soon.",
+]
