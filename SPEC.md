@@ -1,6 +1,6 @@
 # Classbot software spec
 
-Version 0.1 (draft), 2026-12-08
+Version 0.2 (draft), 2026-12-09
 
 Software for a one-meter-tall classroom robot: it drives around a room, shows a face on a screen, listens, talks back with a sense of humor, and can greet people who have opted in to being recognized. Everything runs on the robot with no internet connection.
 
@@ -14,10 +14,10 @@ Software for a one-meter-tall classroom robot: it drives around a room, shows a 
 4. Greet enrolled people by name.
 5. Run fully offline on the Jetson Orin Nano.
 6. Be developed on a laptop. Every hardware device has a simulated stand-in so the whole app runs without the robot.
+7. Later, build a map of the room and use it to get around (last milestone, see section 12).
 
 ## 2. Non-goals for v1
 
-- Mapping or navigating to a named place (no SLAM).
 - Arms, grippers, or servos.
 - Cloud services, accounts, or a phone app.
 - ROS. The design keeps module boundaries clean enough to move to ROS 2 later if needed.
@@ -107,13 +107,14 @@ Each device module has an interface and two implementations, picked by config:
 | `SpeakingStarted` / `SpeakingFinished` | `voice` | utterance id |
 | `Expression` | `brain`, `behavior` | one of `idle`, `listening`, `thinking`, `talking`, `happy`, `confused`, `sleepy`, `alarmed` |
 | `StateChanged` | `behavior` | from, to |
+| `ShutdownRequested` | `face`, `cli` | reason |
 
 ### 4.4 Behavior states
 
 | State | Entered when | What it does |
 | --- | --- | --- |
 | `IDLE` | startup, or nothing happening | Face idles and blinks. Motors stopped. |
-| `WANDER` | enabled and idle for a while | Slow roaming with obstacle avoidance. Off by default until milestone 5. |
+| `WANDER` | enabled and idle for a while | Slow roaming with obstacle avoidance. Off by default until the Wander milestone. |
 | `ATTEND` | a person is close and facing the robot, or the wake word is heard | Stops, turns to face the person, listens. |
 | `CONVERSE` | a transcript arrives | Thinks, speaks, listens for a follow-up. Returns to `IDLE` after a quiet timeout. |
 | `TELEOP` | a gamepad or keyboard takes control | Human drives. Speech still works. |
@@ -322,15 +323,19 @@ wander_enabled = false
 
 Each milestone ends with something you can demonstrate.
 
-| # | Name | Done when |
-| --- | --- | --- |
-| 0 | Skeleton | Repo, bus, config, and CLI exist. `classbot run --profile sim` starts on a laptop and exits cleanly. CI is green. |
-| 1 | Drive | Simulator and RoboClaw drivers work. Gamepad teleop drives the real base. Speed cap, acceleration limit, watchdog, and emergency stop pass their tests and a hands-on check. Calibration is recorded. |
-| 2 | Face | The face runs full screen on the robot, shows every expression, blinks, and follows a detected person with its eyes. |
-| 3 | Voice loop | Wake word, speech-to-text, model, and speech out work end to end on the Jetson. Memory budget is measured and written down. Time to first word is measured. |
-| 4 | Personality | Persona file, joke bank, output filter, and model-requested actions work. A ten-minute session with test questions produces no reply that fails review. |
-| 5 | Wander | Range sensors installed and read. The robot roams a cleared room for ten minutes with no contact and stops for a foot placed in front of it every time in twenty tries. |
-| 6 | Greetings | Enroll, forget, and recognition work for staff. Enrolled people are greeted by name at most once per session. District guidance on students is recorded in `docs/`. |
+The robot is not built yet, so the talking and seeing parts come first and are built and shown on a laptop with the `sim` profile. Each of those milestones also lists a robot check, which stays open until the hardware exists. The moving parts come after the robot is built.
+
+| # | Name | Done on the laptop when | Robot check at bring-up |
+| --- | --- | --- | --- |
+| 0 | Skeleton | Repo, bus, config, and CLI exist. `classbot run --profile sim` starts and exits cleanly. CI is green. | n/a |
+| 1 | Face | The face runs in an 800x480 window, shows every expression, and blinks. | Runs full screen at 30 frames per second. |
+| 2 | Vision | The webcam detects and tracks faces, `PersonSeen` and `PersonLost` are published, and the face follows a person with its eyes. Recognition stays off. | Same with the CSI camera. |
+| 3 | Voice loop | Wake word (or its stand-in), speech-to-text, model, and speech out work end to end with laptop audio. | Memory budget and time to first word are measured and written down. Model sizes are chosen from them. |
+| 4 | Personality | Persona file, joke bank, output filter, and model-requested actions work. A ten-minute session with test questions produces no reply that fails review. | Repeat the session on the robot. |
+| 5 | Drive | Simulator and RoboClaw drivers work. Speed cap, acceleration limit, watchdog, and emergency stop pass their tests. | Gamepad teleop drives the real base. Safety rules pass a hands-on check. Calibration is recorded. |
+| 6 | Wander | Wander logic works against scripted range sensors in the simulator. | Range sensors installed and read. The robot roams a cleared room for ten minutes with no contact and stops for a foot placed in front of it every time in twenty tries. |
+| 7 | Greetings | Enroll, forget, and recognition work for staff. Enrolled people are greeted by name at most once per session. | District guidance on students is recorded in `docs/`. |
+| 8 | Mapping | To be specified before work starts (see section 12). | The robot builds a map of a room and drives to a point on it. |
 
 ## 12. Open questions
 
@@ -341,3 +346,5 @@ Each milestone ends with something you can demonstrate.
 5. **Encoder resolution.** Counts per revolution for the motors bought.
 6. **Student recognition.** Whether the district allows it at all, and under what consent process.
 7. **Tip-over.** Whether to add a tilt sensor that cuts the motors if the robot leans past a set angle.
+8. **Mapping.** Which sensor (lidar, depth camera, or other) and which approach. The current parts list cannot support it. This also needs its own safety rules before the robot may drive itself to a place.
+9. **Understanding the environment.** What this should mean beyond finding faces: for example naming objects it sees, or describing the room when asked. A model that does this has to fit in the same 8 GB as everything else.
