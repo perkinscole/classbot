@@ -138,6 +138,13 @@ class ReplyFinished(Event):
 
 
 @dataclass(frozen=True)
+class ActionRequested(Event):
+    """The model asked for one of the robot actions in SPEC B7. Never carries a speed."""
+
+    name: str
+
+
+@dataclass(frozen=True)
 class SpeechLevel(Event):
     """Loudness of the speech being played right now, 0 to 1. Moves the mouth (F3)."""
 

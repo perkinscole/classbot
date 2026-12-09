@@ -1,6 +1,6 @@
 # Classbot software spec
 
-Version 0.3 (draft), 2026-12-09
+Version 0.4 (draft), 2026-12-09
 
 Software for a one-meter-tall classroom robot: it drives around a room, shows a face on a screen, listens, talks back with a sense of humor, and can greet people who have opted in to being recognized. Everything runs on the robot with no internet connection.
 
@@ -109,6 +109,7 @@ Each device module has an interface and two implementations, picked by config:
 | `StateChanged` | `behavior` | from, to |
 | `ShutdownRequested` | `face`, `cli` | reason |
 | `KeyPressed` | `face` | key name |
+| `ActionRequested` | `brain` | action name (one of the five in B7) |
 | `ListenTimeout` | `hearing` | none: it was listening and nobody spoke |
 | `ReplyFinished` | `brain` | ok flag: the last `Say` of a reply has been published |
 | `SpeechLevel` | `voice` | loudness of the speech being played, 0 to 1 |
@@ -166,12 +167,12 @@ Each device module has an interface and two implementations, picked by config:
 ### 5.5 Brain
 
 - B1. Send the transcript, a persona system prompt, and a short rolling history (last 6 turns) to a local model through Ollama. Start with a 3B-class instruction model and measure.
-- B2. Persona lives in `config/persona.md` so it can be edited without touching code. It sets the name, tone, humor style, and hard limits.
+- B2. Persona lives in `config/persona.md` so it can be edited without touching code. `{name}` in the file is replaced by the robot's name from config. It sets the name, tone, humor style, and hard limits.
 - B3. Replies are short: one to three sentences, plain words, written to be spoken aloud.
 - B4. Jokes come from a curated file, `data/jokes.toml`, picked at random without repeats. The model may introduce or react to a joke, but the joke text itself comes from the file. This keeps jokes reliably classroom-appropriate.
 - B5. Stream the model's reply and hand each finished sentence to `voice` right away, so speaking starts before the whole reply is done.
 - B6. Output filter: a blocklist and length check on every reply before it is spoken. On a hit, say a canned deflection instead.
-- B7. The model can request a small set of robot actions through structured output: `tell_joke`, `set_expression`, `turn_to_speaker`, `spin_once`, `go_idle`. Anything else is ignored. The model never sets motor speeds directly.
+- B7. The model can request a small set of robot actions through structured output: `tell_joke`, `set_expression`, `turn_to_speaker`, `spin_once`, `go_idle`. Anything else is ignored. The model never sets motor speeds directly. The model asks for an action by writing its name in square brackets in its reply, for example `[tell_joke]` or `[set_expression happy]`; bracketed text is never spoken. Which actions are offered to the model is set in config, and the two that move the robot stay off until the Drive milestone. The requested action reaches `behavior` as an `ActionRequested` event.
 - B8. If the model is unreachable or takes longer than 8 s, say a canned line and return to `IDLE`.
 - B9. Conversation history is dropped when the conversation ends. Nothing a student says is stored.
 
@@ -232,7 +233,8 @@ classbot/
 │   └── persona.md
 ├── data/
 │   ├── jokes.toml
-│   └── canned_lines.toml
+│   ├── canned_lines.toml
+│   └── blocklist.toml
 ├── src/classbot/
 │   ├── __main__.py
 │   ├── cli.py
