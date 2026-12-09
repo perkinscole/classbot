@@ -34,15 +34,26 @@ class Bus:
         self._idle.set()
         self._stopped = False
 
-    def subscribe(self, event_type: type[E], handler: Callable[[E], Awaitable[None]]) -> None:
-        """Call `handler` for every `event_type` published. Must be called on the event loop."""
-        if not (isinstance(event_type, type) and issubclass(event_type, Event)):
-            raise TypeError(f"not an event type: {event_type!r}")
+    def subscribe(
+        self,
+        event_type: type[E] | tuple[type[Event], ...],
+        handler: Callable[[E], Awaitable[None]],
+    ) -> None:
+        """Call `handler` for every `event_type` published. Must be called on the event loop.
+
+        Pass a tuple of types to get all of them through one handler, in the order they
+        were published. Separate subscriptions do not promise an order between them.
+        """
+        types = event_type if isinstance(event_type, tuple) else (event_type,)
+        for one in types:
+            if not (isinstance(one, type) and issubclass(one, Event)):
+                raise TypeError(f"not an event type: {one!r}")
         if self._stopped:
             raise RuntimeError("bus is stopped")
         sub = _Subscription(handler)  # type: ignore[arg-type]
-        sub.task = asyncio.get_running_loop().create_task(self._deliver(event_type, sub))
-        self._subs.setdefault(event_type, []).append(sub)
+        sub.task = asyncio.get_running_loop().create_task(self._deliver(sub))
+        for one in types:
+            self._subs.setdefault(one, []).append(sub)
 
     def publish(self, event: Event) -> None:
         """Queue `event` for every subscriber of its type. Never blocks."""
@@ -62,7 +73,7 @@ class Bus:
     async def stop(self) -> None:
         """Cancel all subscriber tasks. Undelivered events are dropped."""
         self._stopped = True
-        tasks = [sub.task for subs in self._subs.values() for sub in subs if sub.task]
+        tasks = list({sub.task for subs in self._subs.values() for sub in subs if sub.task})
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -70,14 +81,14 @@ class Bus:
         self._pending = 0
         self._idle.set()
 
-    async def _deliver(self, event_type: type[Event], sub: _Subscription) -> None:
+    async def _deliver(self, sub: _Subscription) -> None:
         while True:
             event = await sub.queue.get()
             try:
                 await sub.handler(event)
             except Exception:
                 # Log the type only. Payloads can hold names or speech (SPEC section 7).
-                log.exception("handler failed for %s", event_type.__name__)
+                log.exception("handler failed for %s", type(event).__name__)
             finally:
                 self._pending -= 1
                 if self._pending == 0:

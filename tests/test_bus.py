@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from classbot.bus import Bus
-from classbot.events import Expression, PersonLost, StateChanged
+from classbot.events import Expression, PersonLost, StateChanged, WakeHeard
 
 
 def test_delivers_in_order_to_matching_subscribers_only():
@@ -125,3 +125,24 @@ def test_publish_after_stop_is_ignored():
         await bus.drain()
 
     asyncio.run(scenario())
+
+
+def test_one_subscription_for_several_types_keeps_publish_order():
+    async def scenario():
+        bus = Bus()
+        seen = []
+
+        async def handler(event):
+            await asyncio.sleep(0)
+            seen.append(type(event).__name__)
+
+        bus.subscribe((PersonLost, Expression), handler)
+        bus.publish(PersonLost(1))
+        bus.publish(Expression("idle"))
+        bus.publish(WakeHeard(0.0))  # not subscribed
+        bus.publish(PersonLost(2))
+        await bus.drain()
+        await bus.stop()
+        return seen
+
+    assert asyncio.run(scenario()) == ["PersonLost", "Expression", "PersonLost"]
