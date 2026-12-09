@@ -3,12 +3,23 @@
 Software for a one-meter-tall classroom robot on a Jetson Orin Nano. It runs fully offline.
 `SPEC.md` is the source of truth for what it does and in what order it gets built.
 
-Status: milestone 3 (voice loop), laptop half. `classbot run --profile sim` opens the face,
-turns on the webcam, and can hold a spoken conversation once the three models below are set up.
-Personality (jokes, output filter, actions) comes next, then driving once the robot is built.
+Status: milestone 4 (personality), laptop half. `classbot run --profile sim` opens the face,
+turns on the webcam, and can hold a spoken conversation: persona, jokes from the joke book, an
+output filter, and a few actions the model can ask for. Driving comes once the robot is built.
 
-There is no output filter yet, so the model's replies are spoken as they come. Do not put this
-in front of students until the Personality milestone is done.
+## Quick start on a Mac
+
+```
+bash run_mac.sh
+```
+
+That one command sets everything up (the first run downloads models and takes a while) and
+opens the robot's face in its own window. Install [Ollama](https://ollama.com/download) first
+if you want it to answer questions; without it the robot only says canned lines.
+
+Before the robot talks with students: read `config/persona.md`, `data/jokes.toml` and
+`data/blocklist.toml`, add your district's word list to the blocklist, and do the review in
+`docs/personality_review.md`.
 
 ## Talking to it
 
