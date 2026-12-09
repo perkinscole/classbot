@@ -119,6 +119,32 @@ class StateChanged(Event):
 
 
 @dataclass(frozen=True)
+class KeyPressed(Event):
+    """A key pressed in the face window, by name (for example "space")."""
+
+    key: str
+
+
+@dataclass(frozen=True)
+class ListenTimeout(Event):
+    """`hearing` was listening and nobody spoke."""
+
+
+@dataclass(frozen=True)
+class ReplyFinished(Event):
+    """`brain` has published the last `Say` of a reply. `ok` is False if the model failed."""
+
+    ok: bool
+
+
+@dataclass(frozen=True)
+class SpeechLevel(Event):
+    """Loudness of the speech being played right now, 0 to 1. Moves the mouth (F3)."""
+
+    level: float
+
+
+@dataclass(frozen=True)
 class ShutdownRequested(Event):
     """Ask the app to exit in order, for example when the face window is closed."""
 

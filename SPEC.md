@@ -1,6 +1,6 @@
 # Classbot software spec
 
-Version 0.2 (draft), 2026-12-09
+Version 0.3 (draft), 2026-12-09
 
 Software for a one-meter-tall classroom robot: it drives around a room, shows a face on a screen, listens, talks back with a sense of humor, and can greet people who have opted in to being recognized. Everything runs on the robot with no internet connection.
 
@@ -108,6 +108,10 @@ Each device module has an interface and two implementations, picked by config:
 | `Expression` | `brain`, `behavior` | one of `idle`, `listening`, `thinking`, `talking`, `happy`, `confused`, `sleepy`, `alarmed` |
 | `StateChanged` | `behavior` | from, to |
 | `ShutdownRequested` | `face`, `cli` | reason |
+| `KeyPressed` | `face` | key name |
+| `ListenTimeout` | `hearing` | none: it was listening and nobody spoke |
+| `ReplyFinished` | `brain` | ok flag: the last `Say` of a reply has been published |
+| `SpeechLevel` | `voice` | loudness of the speech being played, 0 to 1 |
 
 ### 4.4 Behavior states
 
@@ -115,8 +119,8 @@ Each device module has an interface and two implementations, picked by config:
 | --- | --- | --- |
 | `IDLE` | startup, or nothing happening | Face idles and blinks. Motors stopped. |
 | `WANDER` | enabled and idle for a while | Slow roaming with obstacle avoidance. Off by default until the Wander milestone. |
-| `ATTEND` | a person is close and facing the robot, or the wake word is heard | Stops, turns to face the person, listens. |
-| `CONVERSE` | a transcript arrives | Thinks, speaks, listens for a follow-up. Returns to `IDLE` after a quiet timeout. |
+| `ATTEND` | a person is close and facing the robot, or the wake word is heard, or a reply has just been spoken | Stops, turns to face the person, listens. This is the only state in which `hearing` has the microphone open. Returns to `IDLE` if nobody speaks. |
+| `CONVERSE` | a transcript arrives | Thinks and speaks, then returns to `ATTEND` to listen for a follow-up. Returns to `IDLE` if the model fails. |
 | `TELEOP` | a gamepad or keyboard takes control | Human drives. Speech still works. |
 | `LOW_BATTERY` | battery level is `low` | Stops wandering, says it needs charging, face goes sleepy. |
 | `STOPPED` | emergency stop is latched | Motors disabled until cleared by a person. |
@@ -340,7 +344,7 @@ The robot is not built yet, so the talking and seeing parts come first and are b
 ## 12. Open questions
 
 1. **Obstacle sensing.** The current parts list has no range sensors, and the camera alone is not enough to stop reliably for a chair leg or a foot. Wandering needs something added: for example three time-of-flight sensors across the front on the Jetson's I2C pins, plus a bumper switch. Until this is decided, the robot is teleop-only (rule S5).
-2. **Wake word.** A custom wake word needs a trained model. Decide between a stock wake word, a trained one matching the robot's name, or a push-to-talk button on the chest.
+2. **Wake word.** For now a key in the face window starts listening (push to talk), as a stand-in. A custom wake word needs a trained model. Decide between a stock wake word, a trained one matching the robot's name, or a push-to-talk button on the chest.
 3. **Robot name and persona.** Needed for `persona.md`, the wake word, and the package name.
 4. **Model choices.** Which language model, speech-to-text size, and voice fit together in 8 GB is decided by measurement in milestone 3.
 5. **Encoder resolution.** Counts per revolution for the motors bought.
