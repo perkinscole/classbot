@@ -17,6 +17,14 @@ That one command sets everything up (the first run downloads models and takes a 
 opens the robot's face in its own window. Install [Ollama](https://ollama.com/download) first
 if you want it to answer questions; without it the robot only says canned lines.
 
+Known on macOS (Apple silicon):
+
+- OpenCV 5.1 is killed by macOS as soon as it loads (invalid code signature), so the project
+  stays on OpenCV 4.
+- If the camera light is off, the app may be using a nearby iPhone as camera 0. Run
+  `CLASSBOT_VISION__CAMERA_INDEX=1 bash run_mac.sh` to use the next camera.
+- The robot never shows the camera picture. The eyes following your face is the sign it works.
+
 Before the robot talks with students: read `config/persona.md`, `data/jokes.toml` and
 `data/blocklist.toml`, add your district's word list to the blocklist, and do the review in
 `docs/personality_review.md`.

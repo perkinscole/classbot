@@ -86,10 +86,25 @@ else
     warn "Install it from https://ollama.com/download and run this script again."
 fi
 
+# --- Camera permission (macOS) ---
+# macOS only shows its "allow camera" question when the camera is opened from the main
+# thread, which the app does not do. Open it once here so the question appears.
+if [ "$(uname -s)" = "Darwin" ]; then
+    CAMERA="${CLASSBOT_VISION__CAMERA_INDEX:-0}"
+    .venv/bin/python -c "import cv2, sys; c = cv2.VideoCapture(int(sys.argv[1])); ok = c.isOpened(); c.release(); sys.exit(0 if ok else 1)" "$CAMERA" 2>/dev/null ||
+        warn "Could not open camera $CAMERA. Allow Terminal under System Settings > Privacy & Security > Camera. The robot still runs, but its eyes will not follow you."
+fi
+
 # --- Run ---
 say "Starting Classbot. A window with the robot's face will open."
 echo "    Space  = talk to it (press once, then speak)"
 echo "    1 to 8 = preview expressions      Tab = status strip      Esc = quit"
 echo "    macOS will ask to let Terminal use the camera and microphone. Allow both,"
 echo "    then quit and run this script again if the robot cannot see or hear you."
-exec .venv/bin/classbot run --profile sim "$@"
+echo "    The robot never shows the camera picture. Its eyes follow your face instead."
+echo "    Wrong camera (for example a nearby iPhone)? Run:"
+echo "        CLASSBOT_VISION__CAMERA_INDEX=1 bash run_mac.sh"
+# On macOS two libraries each bundle the same graphics code and print a long, harmless
+# "objc[...] Class ... is implemented in both" notice. Hide just those lines.
+exec .venv/bin/classbot run --profile sim "$@" \
+    2> >(grep --line-buffered -v -E '^objc\[[0-9]+\]: Class .* is implemented in both|AVCaptureDeviceTypeExternal is deprecated' >&2)
