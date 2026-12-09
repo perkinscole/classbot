@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import wave
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -25,10 +26,19 @@ def loudness(piece: Audio) -> float:
 
 
 class SoundDeviceSpeaker:
-    """The default speaker, or the one named in `[voice] speaker_device`."""
+    """The default speaker, or the one named in `[voice] speaker_device`.
+
+    The output stays open between utterances, so sentences follow each other without a gap
+    and the device does not have to wake up for each one. After a quiet spell a short
+    silence is played first, because a speaker that is waking up drops the start of the sound.
+    """
 
     def __init__(self, config: VoiceConfig) -> None:
         self._config = config
+        self._lock = threading.Lock()
+        self._stream = None
+        self._rate = 0
+        self._last_sound = float("-inf")
 
     def play(
         self,
@@ -41,24 +51,52 @@ class SoundDeviceSpeaker:
             import sounddevice
         except OSError as exc:  # PortAudio is not installed
             raise VoiceError(f"sound library not available: {exc}") from exc
-        try:
-            with sounddevice.OutputStream(
+        with self._lock:
+            try:
+                stream = self._open(sounddevice, sample_rate)
+                if time.monotonic() - self._last_sound > self._config.lead_in_idle_s:
+                    lead_in = sample_rate * self._config.lead_in_ms // 1000
+                    stream.write(np.zeros((lead_in, 1), np.float32))
+                for piece in pieces(audio, sample_rate, self._config.level_interval_ms):
+                    if stop.is_set():
+                        self._shut(abort=True)  # drop what is still waiting to be played
+                        return
+                    on_level(loudness(piece))
+                    stream.write(np.ascontiguousarray(piece, np.float32).reshape(-1, 1))
+                self._last_sound = time.monotonic()
+            except (sounddevice.PortAudioError, ValueError) as exc:
+                self._shut(abort=True)
+                raise VoiceError(f"could not play sound: {exc}") from exc
+
+    def close(self) -> None:
+        with self._lock:
+            self._shut(abort=False)
+
+    def _open(self, sounddevice, sample_rate: int):
+        if self._stream is not None and self._rate != sample_rate:
+            self._shut(abort=False)
+        if self._stream is None:
+            self._stream = sounddevice.OutputStream(
                 samplerate=sample_rate,
                 channels=1,
                 dtype="float32",
                 device=self._config.speaker_device or None,
-            ) as stream:
-                for piece in pieces(audio, sample_rate, self._config.level_interval_ms):
-                    if stop.is_set():
-                        stream.abort()
-                        return
-                    on_level(loudness(piece))
-                    stream.write(np.ascontiguousarray(piece, np.float32).reshape(-1, 1))
-        except (sounddevice.PortAudioError, ValueError) as exc:
-            raise VoiceError(f"could not play sound: {exc}") from exc
+            )
+            self._stream.start()
+            self._rate = sample_rate
+            self._last_sound = float("-inf")
+        return self._stream
 
-    def close(self) -> None:
-        pass
+    def _shut(self, abort: bool) -> None:
+        stream, self._stream = self._stream, None
+        if stream is None:
+            return
+        try:
+            if abort:
+                stream.abort()
+            stream.close()
+        except Exception:  # the device may already be gone
+            pass
 
 
 class WavSpeaker:

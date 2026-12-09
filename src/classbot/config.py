@@ -123,6 +123,8 @@ class VoiceConfig:
     wav_out: str
     level_interval_ms: int
     level_gain: float
+    lead_in_ms: int
+    lead_in_idle_s: float
     speaker_driver: str = _choice("sounddevice", "wav")
 
 

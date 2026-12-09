@@ -13,7 +13,13 @@ from classbot.face import Face
 from classbot.voice import Voice
 from classbot.voice.interface import VoiceError
 from classbot.voice.piper import PiperSynthesizer
-from classbot.voice.playback import WavSpeaker, loudness, open_speaker, pieces
+from classbot.voice.playback import (
+    SoundDeviceSpeaker,
+    WavSpeaker,
+    loudness,
+    open_speaker,
+    pieces,
+)
 from fakes import FULL, RATE, FakeSpeaker, FakeSynthesizer, Recorder, tone, wait_until
 
 CONFIG = FULL.voice
@@ -172,3 +178,104 @@ def test_wav_speaker_writes_the_robots_speech_to_a_file(tmp_path):
 def test_missing_piper_voice_file_is_a_clear_error():
     with pytest.raises(VoiceError, match="Piper voice not found"):
         PiperSynthesizer(replace(CONFIG, piper_voice="models/piper/none.onnx"), FULL.root)
+
+
+class FakeOutputStream:
+    """Stands in for sounddevice.OutputStream and records what would be played."""
+
+    opened: list = []
+
+    def __init__(self, samplerate, channels, dtype, device):
+        self.samplerate = samplerate
+        self.writes = []
+        self.started = self.aborted = self.closed = False
+        type(self).opened.append(self)
+
+    def start(self):
+        self.started = True
+
+    def write(self, data):
+        assert self.started and not self.closed
+        self.writes.append(data.copy())
+
+    def abort(self):
+        self.aborted = True
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def fake_sounddevice(monkeypatch):
+    import sys
+    import types
+
+    FakeOutputStream.opened = []
+    module = types.ModuleType("sounddevice")
+    module.OutputStream = FakeOutputStream
+    module.PortAudioError = type("PortAudioError", (Exception,), {})
+    monkeypatch.setitem(sys.modules, "sounddevice", module)
+    return module
+
+
+def play(speaker, audio, stop=None):
+    speaker.play(audio, RATE, lambda level: None, stop or threading.Event())
+
+
+def test_speaker_plays_a_silent_lead_in_before_the_first_sound(fake_sounddevice):
+    speaker = SoundDeviceSpeaker(CONFIG)
+    play(speaker, tone(0.2))
+    (stream,) = FakeOutputStream.opened
+    lead_in, first = stream.writes[0], stream.writes[1]
+    assert len(lead_in) == RATE * CONFIG.lead_in_ms // 1000
+    assert abs(lead_in).max() == 0 and abs(first).max() > 0
+    assert sum(len(w) for w in stream.writes[1:]) == len(tone(0.2))  # nothing is cut off
+
+
+def test_speaker_stays_open_between_sentences_with_no_second_lead_in(fake_sounddevice):
+    speaker = SoundDeviceSpeaker(CONFIG)
+    play(speaker, tone(0.2))
+    play(speaker, tone(0.2))
+    (stream,) = FakeOutputStream.opened  # one stream for both sentences
+    silent = [w for w in stream.writes if abs(w).max() == 0]
+    assert len(silent) == 1
+    speaker.close()
+    assert stream.closed
+
+
+def test_speaker_plays_the_lead_in_again_after_a_quiet_spell(fake_sounddevice):
+    speaker = SoundDeviceSpeaker(replace(CONFIG, lead_in_idle_s=0.0))
+    play(speaker, tone(0.2))
+    play(speaker, tone(0.2))
+    silent = [w for w in FakeOutputStream.opened[0].writes if abs(w).max() == 0]
+    assert len(silent) == 2
+
+
+def test_interrupting_the_speaker_drops_the_rest_and_the_next_sentence_still_plays(
+    fake_sounddevice,
+):
+    speaker = SoundDeviceSpeaker(CONFIG)
+    stop = threading.Event()
+    stop.set()
+    play(speaker, tone(0.2), stop)
+    first = FakeOutputStream.opened[0]
+    assert first.aborted and first.closed
+    assert all(abs(w).max() == 0 for w in first.writes)  # only the lead-in got out
+    play(speaker, tone(0.2))
+    assert len(FakeOutputStream.opened) == 2 and not FakeOutputStream.opened[1].closed
+
+
+def test_a_sound_device_error_becomes_a_voice_error_and_the_speaker_recovers(fake_sounddevice):
+    speaker = SoundDeviceSpeaker(CONFIG)
+
+    def broken(self, data):
+        raise fake_sounddevice.PortAudioError("device unplugged")
+
+    original, FakeOutputStream.write = FakeOutputStream.write, broken
+    try:
+        with pytest.raises(VoiceError):
+            play(speaker, tone(0.2))
+    finally:
+        FakeOutputStream.write = original
+    play(speaker, tone(0.2))
+    assert len(FakeOutputStream.opened) == 2
