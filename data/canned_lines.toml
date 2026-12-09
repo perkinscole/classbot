@@ -6,3 +6,10 @@ model_unavailable = [
     "Hmm, I lost my train of thought. Could you try me again later?",
     "I can't think of an answer right now. Let's try again soon.",
 ]
+
+# Said in place of a reply that the output filter stopped (SPEC B6).
+deflection = [
+    "Let's talk about something else. What are you learning about today?",
+    "I would rather not talk about that. Ask me something about science or space!",
+    "Hmm, that is not one for me. Got a different question?",
+]

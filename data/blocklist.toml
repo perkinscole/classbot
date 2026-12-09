@@ -1,0 +1,26 @@
+# Words and phrases the robot must never say (SPEC B6). If a reply from the language model
+# contains one, the robot says a canned deflection instead.
+#
+# This is a starter list. Review it and add to it before the robot talks with students.
+# It does not include slurs: add those from a list your school or district trusts.
+#
+# Matching ignores capitals and punctuation and only matches whole words, so "class" does
+# not match a shorter word inside it. A star at the end also matches longer forms:
+# "idiot*" matches "idiots" and "idiotic".
+
+words = [
+    # swearing
+    "damn*", "hell", "crap*", "ass", "asses", "asshole*", "bastard*", "bitch*", "shit*",
+    "bullshit", "fuck*", "motherfuck*", "piss*", "dick*", "cock", "cocks", "pussy", "slut*",
+    "whore*", "wtf", "stfu",
+    # insults the robot should never use
+    "idiot*", "moron*", "stupid", "dumb", "dummy", "loser*", "shut up", "hate you",
+    "ugly", "fatso", "freak",
+    # adult topics
+    "sex", "sexy", "sexual*", "porn*", "nude*", "naked", "boob*", "penis*", "vagina*",
+    # drugs, alcohol, smoking
+    "cocaine", "heroin", "meth", "marijuana", "vape*", "vaping", "cigarette*", "beer",
+    "vodka", "whiskey", "drunk",
+    # harm
+    "kill yourself", "kill you", "hurt yourself",
+]
