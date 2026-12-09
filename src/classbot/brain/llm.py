@@ -162,19 +162,3 @@ class SentenceSplitter:
         """Whatever is left once the stream has ended."""
         rest, self._buffer = self._buffer.strip(), ""
         return rest
-
-
-async def sentences(pieces: AsyncIterator[str]) -> AsyncIterator[str]:
-    """Turn a stream of text pieces into a stream of whole sentences."""
-    splitter = SentenceSplitter()
-    try:
-        async for piece in pieces:
-            for sentence in splitter.feed(piece):
-                yield sentence
-        rest = splitter.flush()
-        if rest:
-            yield rest
-    finally:
-        close = getattr(pieces, "aclose", None)
-        if close is not None:
-            await close()
