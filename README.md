@@ -3,8 +3,12 @@
 Software for a one-meter-tall classroom robot on a Jetson Orin Nano. It runs fully offline.
 `SPEC.md` is the source of truth for what it does and in what order it gets built.
 
-Status: milestone 1 (face). `classbot run --profile sim` opens an 800x480 window with the animated
-face. Vision, the voice loop and personality come next, then driving once the robot is built.
+Status: milestone 2 (vision). `classbot run --profile sim` opens an 800x480 window with the
+animated face and turns on the webcam. The eyes follow the nearest face. Faces are only found,
+never identified, and no image is saved. The voice loop and personality come next, then driving
+once the robot is built.
+
+If there is no webcam the app still runs, and tries the camera again every few seconds.
 
 ## Face window keys
 

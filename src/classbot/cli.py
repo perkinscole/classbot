@@ -13,6 +13,7 @@ from classbot.bus import Bus
 from classbot.config import Config, ConfigError, load_config
 from classbot.events import ShutdownRequested
 from classbot.face import Face
+from classbot.vision import Vision
 
 log = logging.getLogger("classbot")
 
@@ -89,6 +90,7 @@ async def _run(config: Config, duration: float | None) -> None:
 
     bus.subscribe(ShutdownRequested, on_shutdown)
     face = Face(bus, config.face)
+    vision = Vision(bus, config.vision, config.root)
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, stop.set)
@@ -96,7 +98,11 @@ async def _run(config: Config, duration: float | None) -> None:
             pass
 
     stopper = asyncio.create_task(stop.wait(), name="stop")
-    tasks = [stopper, asyncio.create_task(face.run(), name="face")]
+    tasks = [
+        stopper,
+        asyncio.create_task(face.run(), name="face"),
+        asyncio.create_task(vision.run(), name="vision"),
+    ]
     log.info("%s started, profile %s", config.robot.name, config.profile)
     try:
         done, _ = await asyncio.wait(tasks, timeout=duration, return_when=asyncio.FIRST_COMPLETED)
@@ -106,6 +112,7 @@ async def _run(config: Config, duration: float | None) -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.to_thread(vision.close)
         face.close()
         await bus.stop()
     log.info("stopped cleanly")
