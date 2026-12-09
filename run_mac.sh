@@ -97,7 +97,8 @@ fi
 
 # --- Run ---
 say "Starting Classbot. A window with the robot's face will open."
-echo "    Space  = talk to it (press once, then speak)"
+echo "    Say \"robot\" or \"classbot\" to talk to it, while the camera can see your face."
+echo "    Space  = start listening without the wake word"
 echo "    1 to 8 = preview expressions      Tab = status strip      Esc = quit"
 echo "    macOS will ask to let Terminal use the camera and microphone. Allow both,"
 echo "    then quit and run this script again if the robot cannot see or hear you."

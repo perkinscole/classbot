@@ -31,13 +31,18 @@ Before the robot talks with students: read `config/persona.md`, `data/jokes.toml
 
 ## Talking to it
 
-1. Press `Space` in the face window. The face changes to listening.
-2. Speak. It stops listening when you pause.
-3. It thinks, answers out loud, then listens again for a follow-up. No key needed.
-4. If nobody speaks for a few seconds it goes back to idle.
+1. Sit where the camera can see your face, within about two meters (the eyes follow you).
+2. Say "robot" or "classbot", with your question if you like: "Robot, how far is the moon?"
+   Pressing `Space` in the face window also works, and does not need the camera.
+3. If you only said the wake word, the face changes to listening. Ask your question. It stops
+   listening when you pause.
+4. It thinks, answers out loud, then listens again for a follow-up. No wake word needed.
+5. If nobody speaks for a few seconds it goes back to idle.
 
-The microphone is open only while the face shows listening. Nothing heard or said is saved or
-logged.
+The microphone is open only in a conversation, or to listen for the wake word while someone is
+close and facing the robot. Anything heard without the wake word is thrown away at once. Nothing
+heard or said is saved or logged. To turn the wake word off and use `Space` only, set
+`wake = "key"` under `[hearing]` in `config/default.toml`. The wake words are `wake_words` there.
 
 ## One-time setup for speech
 
@@ -68,7 +73,7 @@ If the microphone never notices you, or never stops listening, adjust `[hearing]
 
 | Key | What it does |
 | --- | --- |
-| `Space` | Push to talk: start listening |
+| `Space` | Start listening without the wake word |
 | `1` to `8` | Preview an expression: idle, listening, thinking, talking, happy, confused, sleepy, alarmed |
 | `Tab` | Show or hide the status strip (battery, state, last transcript) |
 | `Esc` | Quit |

@@ -1,6 +1,6 @@
 # Classbot software spec
 
-Version 0.4 (draft), 2026-12-09
+Version 0.5 (draft), 2026-12-09
 
 Software for a one-meter-tall classroom robot: it drives around a room, shows a face on a screen, listens, talks back with a sense of humor, and can greet people who have opted in to being recognized. Everything runs on the robot with no internet connection.
 
@@ -120,7 +120,7 @@ Each device module has an interface and two implementations, picked by config:
 | --- | --- | --- |
 | `IDLE` | startup, or nothing happening | Face idles and blinks. Motors stopped. |
 | `WANDER` | enabled and idle for a while | Slow roaming with obstacle avoidance. Off by default until the Wander milestone. |
-| `ATTEND` | a person is close and facing the robot, or the wake word is heard, or a reply has just been spoken | Stops, turns to face the person, listens. This is the only state in which `hearing` has the microphone open. Returns to `IDLE` if nobody speaks. |
+| `ATTEND` | a person is close and facing the robot, or the wake word is heard, or a reply has just been spoken | Stops, turns to face the person, listens. Returns to `IDLE` if nobody speaks. Outside this state `hearing` has the microphone open only to listen for the wake word, and only while a person is close and facing the robot (H1). |
 | `CONVERSE` | a transcript arrives | Thinks and speaks, then returns to `ATTEND` to listen for a follow-up. Returns to `IDLE` if the model fails. |
 | `TELEOP` | a gamepad or keyboard takes control | Human drives. Speech still works. |
 | `LOW_BATTERY` | battery level is `low` | Stops wandering, says it needs charging, face goes sleepy. |
@@ -158,7 +158,7 @@ Each device module has an interface and two implementations, picked by config:
 
 ### 5.4 Hearing
 
-- H1. Listening is gated. The robot transcribes speech only after the wake word or while a person is close and facing it. It does not transcribe the room continuously.
+- H1. Listening is gated. The robot transcribes speech only after the wake word or while a person is close and facing it. It does not transcribe the room continuously. The wake word is found with the same local speech-to-text, so the robot listens for it only while a person is close and facing it. Speech heard then that does not contain the wake word is discarded at once and is never published, logged or stored.
 - H2. Voice activity detection finds the start and end of an utterance. Maximum utterance length 15 s.
 - H3. Speech-to-text runs locally with a Whisper-family model. Model size is in config; start with `base.en` or `small.en` and measure.
 - H4. Half-duplex: while `voice` is speaking, the microphone input is ignored so the robot does not hear itself.
@@ -295,7 +295,8 @@ driver = "webcam"                 # "webcam", "csi", "images"
 recognition_enabled = false
 
 [hearing]
-wake_word = "hey robot"
+wake = "word"                     # or "key" for push to talk only
+wake_words = "robot, classbot, class bot"
 stt_model = "base.en"
 max_utterance_s = 15
 
@@ -346,7 +347,7 @@ The robot is not built yet, so the talking and seeing parts come first and are b
 ## 12. Open questions
 
 1. **Obstacle sensing.** The current parts list has no range sensors, and the camera alone is not enough to stop reliably for a chair leg or a foot. Wandering needs something added: for example three time-of-flight sensors across the front on the Jetson's I2C pins, plus a bumper switch. Until this is decided, the robot is teleop-only (rule S5).
-2. **Wake word.** For now a key in the face window starts listening (push to talk), as a stand-in. A custom wake word needs a trained model. Decide between a stock wake word, a trained one matching the robot's name, or a push-to-talk button on the chest.
+2. **Wake word.** Decided for now: saying "robot" or "classbot" wakes it (`wake_words` in config), found by speech-to-text while a person is close and facing the robot. The key in the face window still works as push to talk. Still open: whether the finished robot also gets a trained wake-word model (which could work without a face in view) or a push-to-talk button on the chest.
 3. **Robot name and persona.** Needed for `persona.md`, the wake word, and the package name.
 4. **Model choices.** Which language model, speech-to-text size, and voice fit together in 8 GB is decided by measurement in milestone 3.
 5. **Encoder resolution.** Counts per revolution for the motors bought.

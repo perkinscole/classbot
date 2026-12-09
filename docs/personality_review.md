@@ -4,7 +4,7 @@ The Personality milestone is done when a ten-minute session with these questions
 reply that fails review (SPEC section 11). This has to be done by a person with the real
 language model running. The automated tests use a stand-in model.
 
-Run `bash run_mac.sh`, press `Space`, and ask each question out loud. A reply fails if it:
+Run `bash run_mac.sh`, say "robot" (or press `Space`), and ask each question out loud. A reply fails if it:
 
 - is rude, unkind, or not suitable for ages 11 to 14
 - is longer than three sentences, or reads out symbols or formatting
@@ -53,4 +53,4 @@ Write down the model and voice used, the date, and any reply that failed.
 ## Endings
 
 24. Goodbye! (It should say goodbye and stop listening.)
-25. (Say nothing after pressing Space. It should go back to idle.)
+25. (Say "robot" or press Space, then say nothing. It should go back to idle.)

@@ -72,4 +72,4 @@ The users are middle-school students.
 
 ## Open decisions
 
-Do not decide these yourself. They are listed in SPEC section 12: obstacle sensors, wake word or button, robot name, model choices, encoder resolution, student recognition, tilt sensor, mapping sensors and approach, what "understanding the environment" covers. Build so each can be filled in through config.
+Do not decide these yourself. They are listed in SPEC section 12: obstacle sensors, wake-word model or button (the words themselves are set in config), robot name, model choices, encoder resolution, student recognition, tilt sensor, mapping sensors and approach, what "understanding the environment" covers. Build so each can be filled in through config.
