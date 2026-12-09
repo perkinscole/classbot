@@ -44,6 +44,16 @@ piper_voice = ""                  # chosen in milestone 3
 fullscreen = false
 width = 800
 height = 480
+fps = 30
+ease_rate_per_s = 10.0            # how fast the face moves between expressions
+blink_min_s = 2.0                 # a blink starts at a random time in this range
+blink_max_s = 6.0
+blink_duration_s = 0.15
+glance_min_s = 1.0                # small eye movements while idle
+glance_max_s = 4.0
+glance_range = 0.3                # how far a glance goes, 0 to 1
+status_key = "tab"                # shows or hides the status strip
+quit_key = "escape"
 
 [behavior]
 wander_enabled = false

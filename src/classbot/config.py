@@ -89,6 +89,16 @@ class FaceConfig:
     fullscreen: bool
     width: int
     height: int
+    fps: int
+    ease_rate_per_s: float
+    blink_min_s: float
+    blink_max_s: float
+    blink_duration_s: float
+    glance_min_s: float
+    glance_max_s: float
+    glance_range: float
+    status_key: str
+    quit_key: str
 
 
 @dataclass(frozen=True)
