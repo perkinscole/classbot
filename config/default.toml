@@ -1,0 +1,49 @@
+# Every setting lives here. sim.toml and robot.toml override only what differs.
+# See SPEC.md section 9.
+
+[robot]
+name = "Classbot"                 # placeholder, SPEC section 12 item 3
+wheel_diameter_m = 0.085
+track_width_m = 0.410
+encoder_counts_per_rev = 0        # TODO: measure on robot (set during calibration, D6)
+
+[drive]
+driver = "sim"                    # "sim" or "roboclaw"
+port = "/dev/ttyACM0"             # TODO: measure on robot (confirm the serial port)
+address = 128
+
+[safety]
+# These protect children standing next to the robot. Do not raise them. SPEC 5.2.
+max_linear_mps = 0.30
+max_angular_rps = 1.0
+max_accel_mps2 = 0.3
+heartbeat_timeout_ms = 300
+obstacle_stop_m = 0.35
+battery_low_v = 10.5
+battery_critical_v = 9.9
+
+[vision]
+driver = "webcam"                 # "webcam", "csi", "images"
+recognition_enabled = false       # stays off by default, SPEC P1
+
+[hearing]
+wake_word = "hey robot"           # open decision, SPEC section 12 item 2
+stt_model = "base.en"
+max_utterance_s = 15
+
+[brain]
+ollama_url = "http://127.0.0.1:11434"
+model = ""                        # chosen in milestone 3
+history_turns = 6
+reply_timeout_s = 8
+
+[voice]
+piper_voice = ""                  # chosen in milestone 3
+
+[face]
+fullscreen = false
+width = 800
+height = 480
+
+[behavior]
+wander_enabled = false

@@ -1,0 +1,10 @@
+# The real robot (Jetson Orin Nano).
+
+[drive]
+driver = "roboclaw"
+
+[vision]
+driver = "csi"
+
+[face]
+fullscreen = true

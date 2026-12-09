@@ -1,0 +1,10 @@
+# Laptop development: simulated hardware, no robot attached.
+
+[drive]
+driver = "sim"
+
+[vision]
+driver = "webcam"
+
+[face]
+fullscreen = false

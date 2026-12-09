@@ -1,0 +1,223 @@
+"""Loads config/default.toml, then a profile file, then environment overrides. SPEC section 9.
+
+Every setting must be present in default.toml. There are no fallback values in code, so a
+tunable number is never hidden here. Unknown sections and keys are errors, which catches typos.
+
+Environment overrides are named CLASSBOT_<SECTION>__<KEY>, for example
+CLASSBOT_HEARING__STT_MODEL=small.en.
+"""
+
+import os
+import re
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
+
+ENV_PREFIX = "CLASSBOT_"
+ENV_CONFIG_DIR = "CLASSBOT_CONFIG_DIR"
+
+
+class ConfigError(Exception):
+    """The configuration is missing, malformed, or has an unknown or mistyped value."""
+
+
+def _choice(*choices: str) -> Any:
+    return field(metadata={"choices": choices})
+
+
+@dataclass(frozen=True)
+class RobotConfig:
+    name: str
+    wheel_diameter_m: float
+    track_width_m: float
+    encoder_counts_per_rev: int
+
+
+@dataclass(frozen=True)
+class DriveConfig:
+    port: str
+    address: int
+    driver: str = _choice("sim", "roboclaw")
+
+
+@dataclass(frozen=True)
+class SafetyConfig:
+    max_linear_mps: float
+    max_angular_rps: float
+    max_accel_mps2: float
+    heartbeat_timeout_ms: int
+    obstacle_stop_m: float
+    battery_low_v: float
+    battery_critical_v: float
+
+
+@dataclass(frozen=True)
+class VisionConfig:
+    recognition_enabled: bool
+    driver: str = _choice("webcam", "csi", "images")
+
+
+@dataclass(frozen=True)
+class HearingConfig:
+    wake_word: str
+    stt_model: str
+    max_utterance_s: float
+
+
+@dataclass(frozen=True)
+class BrainConfig:
+    ollama_url: str
+    model: str
+    history_turns: int
+    reply_timeout_s: float
+
+
+@dataclass(frozen=True)
+class VoiceConfig:
+    piper_voice: str
+
+
+@dataclass(frozen=True)
+class FaceConfig:
+    fullscreen: bool
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class BehaviorConfig:
+    wander_enabled: bool
+
+
+@dataclass(frozen=True)
+class Config:
+    profile: str
+    robot: RobotConfig
+    drive: DriveConfig
+    safety: SafetyConfig
+    vision: VisionConfig
+    hearing: HearingConfig
+    brain: BrainConfig
+    voice: VoiceConfig
+    face: FaceConfig
+    behavior: BehaviorConfig
+
+
+_SECTIONS: dict[str, type] = {f.name: f.type for f in fields(Config) if f.name != "profile"}
+
+
+def find_config_dir(explicit: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
+    """Return the config directory: explicit, $CLASSBOT_CONFIG_DIR, ./config, or the checkout's."""
+    env = os.environ if env is None else env
+    if explicit is not None:
+        candidates = [Path(explicit)]
+    elif env.get(ENV_CONFIG_DIR):
+        candidates = [Path(env[ENV_CONFIG_DIR])]
+    else:
+        candidates = [Path.cwd() / "config", Path(__file__).resolve().parents[2] / "config"]
+    for candidate in candidates:
+        if (candidate / "default.toml").is_file():
+            return candidate
+    tried = ", ".join(str(c) for c in candidates)
+    raise ConfigError(f"no default.toml found (looked in: {tried})")
+
+
+def load_config(
+    profile: str,
+    config_dir: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Config:
+    env = os.environ if env is None else env
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", profile) or profile == "default":
+        raise ConfigError(f"invalid profile name: {profile!r}")
+    directory = find_config_dir(config_dir, env)
+    profile_path = directory / f"{profile}.toml"
+    if not profile_path.is_file():
+        raise ConfigError(f"unknown profile {profile!r}: {profile_path} does not exist")
+
+    merged = _read(directory / "default.toml")
+    for section, values in _read(profile_path).items():
+        merged.setdefault(section, {}).update(values)
+    _apply_env(merged, env)
+
+    unknown = sorted(set(merged) - set(_SECTIONS))
+    if unknown:
+        raise ConfigError(f"unknown config section(s): {', '.join(unknown)}")
+    missing = sorted(set(_SECTIONS) - set(merged))
+    if missing:
+        raise ConfigError(f"missing config section(s): {', '.join(missing)}")
+    sections = {name: _build(cls, name, merged[name]) for name, cls in _SECTIONS.items()}
+    return Config(profile=profile, **sections)
+
+
+def _read(path: Path) -> dict[str, dict[str, Any]]:
+    try:
+        with path.open("rb") as f:
+            data = tomllib.load(f)
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+    for section, values in data.items():
+        if not isinstance(values, dict):
+            raise ConfigError(f"{path}: top-level key {section!r} must be a [section]")
+    return data
+
+
+def _apply_env(merged: dict[str, dict[str, Any]], env: Mapping[str, str]) -> None:
+    for var, text in env.items():
+        if not var.startswith(ENV_PREFIX) or "__" not in var:
+            continue
+        section, _, key = var[len(ENV_PREFIX) :].lower().partition("__")
+        cls = _SECTIONS.get(section)
+        types = {f.name: f.type for f in fields(cls)} if cls else {}
+        if key not in types:
+            raise ConfigError(f"{var}: no such setting [{section}] {key}")
+        merged.setdefault(section, {})[key] = _parse_env(var, text, types[key])
+
+
+def _parse_env(var: str, text: str, typ: type) -> Any:
+    try:
+        if typ is bool:
+            return {"true": True, "false": False}[text.strip().lower()]
+        if typ is int:
+            return int(text)
+        if typ is float:
+            return float(text)
+    except (KeyError, ValueError):
+        raise ConfigError(f"{var}: {text!r} is not a valid {typ.__name__}") from None
+    return text
+
+
+def _build(cls: type, section: str, raw: dict[str, Any]) -> Any:
+    known = {f.name: f for f in fields(cls)}
+    unknown = sorted(set(raw) - set(known))
+    if unknown:
+        raise ConfigError(f"[{section}] unknown key(s): {', '.join(unknown)}")
+    missing = sorted(set(known) - set(raw))
+    if missing:
+        raise ConfigError(f"[{section}] missing key(s): {', '.join(missing)}")
+    values = {}
+    for name, f in known.items():
+        value = _coerce(f"[{section}] {name}", raw[name], f.type)
+        choices = f.metadata.get("choices")
+        if choices and value not in choices:
+            raise ConfigError(f"[{section}] {name} must be one of {', '.join(choices)}")
+        values[name] = value
+    return cls(**values)
+
+
+def _coerce(where: str, value: Any, typ: type) -> Any:
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if typ is float and is_number:
+        return float(value)
+    if typ is int and is_number and isinstance(value, int):
+        return value
+    if typ in (bool, str) and isinstance(value, typ):
+        return value
+    raise ConfigError(f"{where} must be {typ.__name__}, got {type(value).__name__}")
