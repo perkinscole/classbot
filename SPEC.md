@@ -350,7 +350,7 @@ The robot is not built yet, so the talking and seeing parts come first and are b
 2. **Wake word.** Decided for now: saying "robot" or "classbot" wakes it (`wake_words` in config), found by speech-to-text while a person is close and facing the robot. The key in the face window still works as push to talk. Still open: whether the finished robot also gets a trained wake-word model (which could work without a face in view) or a push-to-talk button on the chest.
 3. **Robot name and persona.** Needed for `persona.md`, the wake word, and the package name.
 4. **Model choices.** Which language model, speech-to-text size, and voice fit together in 8 GB is decided by measurement in milestone 3.
-5. **Encoder resolution.** Counts per revolution for the motors bought.
+5. **Encoder resolution.** The motors ordered are 100:1 37D gearmotors with 64 CPR encoders and 6 mm D-shafts. Expected about 6,533 counts per wheel revolution (64 x 102.08, from Pololu's figures for this gearbox). TODO: measure on robot during calibration (D6); the config value stays 0 until then.
 6. **Student recognition.** Whether the district allows it at all, and under what consent process.
 7. **Tip-over.** Whether to add a tilt sensor that cuts the motors if the robot leans past a set angle.
 8. **Mapping.** Sensor decided: a Slamtec RPLIDAR C1 (360-degree 2D lidar, USB) has been ordered. Still open: which mapping approach, and where the lidar mounts so the body shell does not block it. TODO: measure on robot: its serial port name and mounting height. This also needs its own safety rules before the robot may drive itself to a place.

@@ -5,7 +5,8 @@
 name = "Classbot"                 # placeholder, SPEC section 12 item 3
 wheel_diameter_m = 0.085
 track_width_m = 0.410
-encoder_counts_per_rev = 0        # TODO: measure on robot (set during calibration, D6)
+encoder_counts_per_rev = 0        # TODO: measure on robot (set during calibration, D6).
+                                  # Expect about 6533 for the 100:1, 64 CPR motors ordered.
 
 [drive]
 driver = "sim"                    # "sim" or "roboclaw"
