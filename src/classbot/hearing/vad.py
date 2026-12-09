@@ -20,8 +20,9 @@ TIMEOUT = "timeout"
 
 
 class UtteranceDetector:
-    def __init__(self, config: HearingConfig) -> None:
+    def __init__(self, config: HearingConfig, wait_forever: bool = False) -> None:
         self._config = config
+        self._wait_forever = wait_forever  # no timeout while waiting for speech to start
         self.status = WAITING
         self._preroll: deque[Audio] = deque()
         self._preroll_s = 0.0
@@ -49,7 +50,7 @@ class UtteranceDetector:
                 self._kept = list(self._preroll)
                 self._spoken_s = self._preroll_s
                 self._preroll.clear()
-            elif self._waited_s >= config.listen_timeout_s:
+            elif not self._wait_forever and self._waited_s >= config.listen_timeout_s:
                 self.status = TIMEOUT
                 self._preroll.clear()
             else:

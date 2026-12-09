@@ -21,6 +21,17 @@ def pieces(audio: Audio, sample_rate: int, interval_ms: int) -> Iterator[Audio]:
         yield audio[start : start + step]
 
 
+def faded(audio: Audio, sample_rate: int, fade_ms: int) -> Audio:
+    """A copy that starts and ends at silence. A sound that starts or stops dead clicks."""
+    count = min(len(audio) // 2, sample_rate * fade_ms // 1000)
+    out = np.array(audio, dtype=np.float32)
+    if count > 0:
+        ramp = np.linspace(0.0, 1.0, count, dtype=np.float32)
+        out[:count] *= ramp
+        out[-count:] *= ramp[::-1]
+    return out
+
+
 def loudness(piece: Audio) -> float:
     return float(np.sqrt(np.mean(np.square(piece, dtype=np.float64)))) if len(piece) else 0.0
 
@@ -54,6 +65,7 @@ class SoundDeviceSpeaker:
         with self._lock:
             try:
                 stream = self._open(sounddevice, sample_rate)
+                audio = faded(audio, sample_rate, self._config.fade_ms)
                 if time.monotonic() - self._last_sound > self._config.lead_in_idle_s:
                     lead_in = sample_rate * self._config.lead_in_ms // 1000
                     stream.write(np.zeros((lead_in, 1), np.float32))

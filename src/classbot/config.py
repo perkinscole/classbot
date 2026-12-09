@@ -80,8 +80,11 @@ class VisionConfig:
 
 @dataclass(frozen=True)
 class HearingConfig:
-    wake_word: str
+    wake_words: str
+    wake_distance_m: float
+    wake_min_question_words: int
     talk_key: str
+    mic_retry_s: float
     mic_device: str
     wav_in: str
     sample_rate: int
@@ -96,7 +99,7 @@ class HearingConfig:
     stt_language: str
     stt_device: str
     stt_compute_type: str
-    wake: str = _choice("key")
+    wake: str = _choice("word", "key")
     mic_driver: str = _choice("sounddevice", "wav")
 
 
@@ -125,6 +128,7 @@ class VoiceConfig:
     level_gain: float
     lead_in_ms: int
     lead_in_idle_s: float
+    fade_ms: int
     speaker_driver: str = _choice("sounddevice", "wav")
 
 

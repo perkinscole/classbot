@@ -5,6 +5,7 @@ import threading
 import wave
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from classbot.bus import Bus
@@ -16,6 +17,7 @@ from classbot.voice.piper import PiperSynthesizer
 from classbot.voice.playback import (
     SoundDeviceSpeaker,
     WavSpeaker,
+    faded,
     loudness,
     open_speaker,
     pieces,
@@ -95,7 +97,8 @@ def test_urgent_say_interrupts_and_drops_what_was_waiting():
         await wait_until(lambda: len(recorder.of(SpeakingFinished)) == 3)
 
     recorder = run_voice(scenario, synthesizer, speaker)
-    assert synthesizer.texts == ["This is a long story.", "Stopping."]
+    # The waiting sentence may already have been turned into sound, but it is never played.
+    assert "Stopping." in synthesizer.texts
     assert [e.utterance_id for e in recorder.of(SpeakingStarted)] == [1, 3]
     assert sorted(e.utterance_id for e in recorder.of(SpeakingFinished)) == [1, 2, 3]
     assert speaker.played == 1
@@ -279,3 +282,46 @@ def test_a_sound_device_error_becomes_a_voice_error_and_the_speaker_recovers(fak
         FakeOutputStream.write = original
     play(speaker, tone(0.2))
     assert len(FakeOutputStream.opened) == 2
+
+
+def test_fade_starts_and_ends_at_silence_and_leaves_the_original_alone():
+    audio = np.full(RATE, 0.5, np.float32)
+    out = faded(audio, RATE, 10)
+    count = RATE * 10 // 1000
+    assert len(out) == len(audio)
+    assert out[0] == 0 and out[-1] == 0
+    assert np.all(np.diff(out[:count]) > 0) and np.all(np.diff(out[-count:]) < 0)
+    assert np.all(out[count:-count] == 0.5)
+    assert audio[0] == 0.5
+    assert len(faded(np.zeros(3, np.float32), RATE, 10)) == 3  # shorter than the fade
+    assert np.array_equal(faded(audio, RATE, 0), audio)
+
+
+def test_speaker_fades_each_sentence(fake_sounddevice):
+    speaker = SoundDeviceSpeaker(CONFIG)
+    play(speaker, np.full(RATE // 5, 0.5, np.float32))
+    sound = np.concatenate(FakeOutputStream.opened[0].writes[1:])
+    assert sound[0] == 0 and sound[-1] == 0 and sound.max() == 0.5
+
+
+def test_the_next_sentence_is_made_ready_while_this_one_plays():
+    gate = threading.Event()
+    synthesizer = FakeSynthesizer()
+
+    async def scenario(bus, recorder):
+        bus.publish(Say("First sentence."))
+        bus.publish(Say("Second sentence."))
+        await wait_until(lambda: recorder.of(SpeakingStarted))
+        await wait_until(lambda: len(synthesizer.texts) == 2)  # ready before the first ends
+        assert recorder.of(SpeakingFinished) == []
+        gate.set()
+        await wait_until(lambda: len(recorder.of(SpeakingFinished)) == 2)
+
+    recorder = run_voice(scenario, synthesizer, FakeSpeaker(gate))
+    order = [(type(e), e.utterance_id) for e in recorder.events if not isinstance(e, SpeechLevel)]
+    assert order == [
+        (SpeakingStarted, 1),
+        (SpeakingFinished, 1),
+        (SpeakingStarted, 2),
+        (SpeakingFinished, 2),
+    ]

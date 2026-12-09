@@ -1,6 +1,6 @@
 """The whole voice loop with real modules and stand-in devices and models.
 
-Key press -> listen -> transcript -> model -> speech -> listen again -> quiet -> idle.
+Key press or wake word -> listen -> transcript -> model -> speech -> listen again -> quiet -> idle.
 """
 
 import asyncio
@@ -12,7 +12,7 @@ import numpy as np
 from classbot.behavior import Behavior
 from classbot.brain import Brain
 from classbot.bus import Bus
-from classbot.events import Expression, KeyPressed, Say, StateChanged, Transcript
+from classbot.events import Expression, KeyPressed, PersonSeen, Say, StateChanged, Transcript
 from classbot.hearing import Hearing
 from classbot.voice import Voice
 from fakes import (
@@ -32,7 +32,7 @@ from fakes import (
 SPEECH = np.concatenate([silence(0.3), tone(0.6), silence(1.5)])
 
 
-def run_loop(sounds, heard, replies):
+def run_loop(sounds, heard, replies, start=None):
     async def main():
         bus = Bus()
         recorder = Recorder(bus, StateChanged, Expression, Transcript, Say)
@@ -56,7 +56,7 @@ def run_loop(sounds, heard, replies):
         voice = Voice(bus, FULL.voice, FULL.root, synthesizer, FakeSpeaker())
         tasks = [asyncio.create_task(m.run()) for m in (hearing, voice)]
         try:
-            bus.publish(KeyPressed(HEARING.talk_key))
+            bus.publish(start or KeyPressed(HEARING.talk_key))
             await wait_until(
                 lambda: [e.to_state for e in recorder.of(StateChanged)][-1:] == ["IDLE"]
             )
@@ -108,3 +108,19 @@ def test_model_failure_says_a_canned_line_and_goes_idle():
     ]
     assert len(synthesizer.texts) == 1
     assert behavior.state == "IDLE"
+
+
+def test_the_wake_word_starts_a_conversation_without_a_key():
+    recorder, synthesizer, behavior = run_loop(
+        sounds=[SPEECH, SPEECH, SPEECH],
+        heard=["is it lunch yet", "Hey robot, what is the biggest planet?", "how big is it"],
+        replies=["Jupiter is the biggest planet.", "About eleven Earths wide."],
+        start=PersonSeen(1, (0.4, 0.3, 0.2, 0.3), 1.0),
+    )
+    # Talk without the wake word is ignored. Follow-up questions do not need it.
+    assert [t.text for t in recorder.of(Transcript)] == [
+        "what is the biggest planet",
+        "how big is it",
+    ]
+    assert synthesizer.texts == ["Jupiter is the biggest planet.", "About eleven Earths wide."]
+    assert [e.to_state for e in recorder.of(StateChanged)][-1] == "IDLE"

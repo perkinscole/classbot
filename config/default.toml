@@ -41,10 +41,15 @@ face_width_m = 0.15               # typical face width, for the rough distance e
 horizontal_fov_deg = 62.2         # Pi Camera v2 datasheet value. TODO: measure on robot
 
 [hearing]
-wake = "key"                      # how listening starts. Only "key" (push to talk) exists so
-                                  # far. Wake word or chest button is open, SPEC section 12 item 2
-wake_word = "hey robot"           # not used yet
+wake = "word"                     # "word": a spoken wake word, or the talk key.
+                                  # "key": the talk key only (push to talk).
+wake_words = "robot, classbot, class bot"  # any of these wakes it. Separate with commas.
+                                  # "class bot" is how speech-to-text often hears "classbot"
+wake_distance_m = 2.0             # it listens for the wake word only while someone is this
+                                  # close and facing it, SPEC H1. TODO: measure on robot
+wake_min_question_words = 2       # "Robot, <this many words or more>" is answered at once
 talk_key = "space"                # press in the face window, then speak
+mic_retry_s = 5.0                 # wait this long before trying a broken microphone again
 mic_driver = "sounddevice"        # "sounddevice" (a real microphone) or "wav" (a file)
 mic_device = ""                   # empty means the default microphone. TODO: measure on robot
 wav_in = ""                       # 16-bit mono WAV file, for the "wav" driver
@@ -88,6 +93,7 @@ level_gain = 4.0                  # scales speech loudness into mouth opening
 lead_in_ms = 250                  # silence played first so the speaker can wake up without
                                   # clipping the first word (Bluetooth needs the most)
 lead_in_idle_s = 2.0              # the lead-in is used after the speaker was quiet this long
+fade_ms = 10                      # each sentence fades in and out this fast, to avoid clicks
 
 [face]
 fullscreen = false

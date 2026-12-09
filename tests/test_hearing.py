@@ -11,6 +11,8 @@ from classbot.bus import Bus
 from classbot.events import (
     KeyPressed,
     ListenTimeout,
+    PersonLost,
+    PersonSeen,
     SpeakingFinished,
     SpeakingStarted,
     StateChanged,
@@ -22,6 +24,7 @@ from classbot.hearing.capture import WavMicrophone, open_microphone
 from classbot.hearing.interface import MicrophoneError, SttError
 from classbot.hearing.stt import WhisperTranscriber
 from classbot.hearing.vad import DONE, SPEAKING, TIMEOUT, WAITING, UtteranceDetector
+from classbot.hearing.wake import WordWake
 from fakes import (
     FULL,
     HEARING,
@@ -71,6 +74,13 @@ def test_times_out_when_nobody_speaks():
     assert feed(detector, silence(HEARING.listen_timeout_s - 0.5)) == WAITING
     assert feed(detector, silence(1.0)) == TIMEOUT
     assert len(detector.audio()) == 0
+
+
+def test_waiting_for_the_wake_word_never_times_out():
+    detector = UtteranceDetector(HEARING, wait_forever=True)
+    assert feed(detector, silence(HEARING.listen_timeout_s * 3)) == WAITING
+    assert feed(detector, tone(1.0)) == SPEAKING
+    assert feed(detector, silence(2.0)) == DONE
 
 
 def test_a_short_click_does_not_start_an_utterance():
@@ -295,3 +305,152 @@ def test_a_broken_microphone_or_missing_model_gives_up_instead_of_crashing(failu
 
     recorder = run_hearing(scenario, factory, transcriber)
     assert recorder.of(Transcript) == []
+
+
+# --- wake word (H1) ---
+
+
+@pytest.mark.parametrize(
+    ("heard", "rest"),
+    [
+        ("Hey robot.", ""),
+        ("Robot, how far is the moon?", "how far is the moon"),
+        ("Okay, Classbot! Tell me a joke.", "tell me a joke"),
+        ("Hey, class bot, what's two plus two?", "what's two plus two"),
+        ("um so robot", ""),
+        ("What time is lunch?", None),
+        ("I like robots.", None),  # only the whole word counts
+        ("", None),
+    ],
+)
+def test_wake_word_is_found_and_taken_out_of_what_was_said(heard, rest):
+    assert WordWake(HEARING).match(heard) == rest
+
+
+def test_wake_words_come_from_config_and_cannot_be_empty():
+    assert WordWake(hearing_config(wake_words="Sparky")).match("hi sparky") == ""
+    assert WordWake(hearing_config(wake_words="Sparky")).match("hey robot") is None
+    with pytest.raises(ValueError):
+        WordWake(hearing_config(wake_words=" , "))
+
+
+def seen(track_id=1, distance_m=1.0):
+    return PersonSeen(track_id, (0.4, 0.3, 0.2, 0.3), distance_m)
+
+
+def test_wake_listening_needs_a_person_close_by():
+    FakeMicrophone.opened = 0
+
+    async def scenario(bus, recorder):
+        await asyncio.sleep(0.05)
+        assert FakeMicrophone.opened == 0  # nobody there: the microphone is closed
+        bus.publish(seen(distance_m=HEARING.wake_distance_m + 1.0))
+        await asyncio.sleep(0.05)
+        assert FakeMicrophone.opened == 0  # too far away
+        bus.publish(seen(distance_m=1.0))
+        await wait_until(lambda: FakeMicrophone.opened == 1)
+
+    run_hearing(scenario, FakeMicrophone, FakeTranscriber())
+
+
+@pytest.mark.parametrize("leaves", [PersonLost(1), seen(distance_m=50.0)])
+def test_wake_listening_stops_when_the_person_leaves(leaves):
+    microphones = []
+
+    def factory():
+        microphones.append(FakeMicrophone())
+        return microphones[-1]
+
+    async def scenario(bus, recorder):
+        bus.publish(seen())
+        await wait_until(lambda: microphones)
+        bus.publish(leaves)
+        await wait_until(lambda: microphones[0].closed)
+        await asyncio.sleep(0.05)
+
+    run_hearing(scenario, factory, FakeTranscriber())
+    assert len(microphones) == 1
+
+
+def test_talk_that_is_not_the_wake_word_is_dropped():
+    sounds = [SPEECH, SPEECH]
+    transcriber = FakeTranscriber("did you do the homework", "no not yet")
+
+    async def scenario(bus, recorder):
+        bus.publish(seen())
+        await wait_until(lambda: len(transcriber.heard_seconds) == 2)
+        await asyncio.sleep(0.05)
+
+    recorder = run_hearing(
+        scenario, lambda: FakeMicrophone(sounds.pop(0) if sounds else None), transcriber
+    )
+    assert recorder.events == []
+
+
+def test_the_wake_word_alone_wakes_the_robot_and_it_listens_for_the_question():
+    sounds = [SPEECH, SPEECH]
+    transcriber = FakeTranscriber("Hey robot.", "why is the sky blue")
+
+    async def scenario(bus, recorder):
+        bus.publish(seen())
+        await wait_until(lambda: recorder.of(Transcript))
+
+    recorder = run_hearing(
+        scenario, lambda: FakeMicrophone(sounds.pop(0) if sounds else None), transcriber
+    )
+    assert [type(e) for e in recorder.events] == [WakeHeard, Transcript]
+    assert recorder.of(Transcript) == [Transcript("why is the sky blue", 0.9)]
+
+
+def test_a_question_said_with_the_wake_word_is_answered_at_once():
+    transcriber = FakeTranscriber("Robot, how far is the moon?")
+
+    async def scenario(bus, recorder):
+        bus.publish(seen())
+        await wait_until(lambda: recorder.of(Transcript))
+        await asyncio.sleep(0.05)
+
+    recorder = run_hearing(scenario, lambda: FakeMicrophone(SPEECH), transcriber)
+    assert [type(e) for e in recorder.events] == [WakeHeard, Transcript]
+    assert recorder.of(Transcript) == [Transcript("how far is the moon", 0.9)]
+    assert len(transcriber.heard_seconds) == 1  # it stopped listening to think
+
+
+def test_with_the_talk_key_only_the_microphone_stays_closed_when_idle():
+    FakeMicrophone.opened = 0
+
+    async def scenario(bus, recorder):
+        bus.publish(seen())
+        await asyncio.sleep(0.05)
+
+    run_hearing(scenario, FakeMicrophone, FakeTranscriber(), hearing_config(wake="key"))
+    assert FakeMicrophone.opened == 0
+
+
+def test_does_not_listen_for_the_wake_word_while_the_robot_is_speaking():
+    FakeMicrophone.opened = 0
+
+    async def scenario(bus, recorder):
+        bus.publish(SpeakingStarted(3))
+        bus.publish(seen())
+        await asyncio.sleep(0.05)
+        assert FakeMicrophone.opened == 0
+        bus.publish(SpeakingFinished(3))
+        await wait_until(lambda: FakeMicrophone.opened == 1)
+
+    run_hearing(scenario, FakeMicrophone, FakeTranscriber())
+
+
+def test_a_broken_microphone_while_waiting_is_retried_without_events():
+    attempts = []
+
+    def factory():
+        attempts.append(1)
+        raise MicrophoneError("no microphone")
+
+    async def scenario(bus, recorder):
+        bus.publish(seen())
+        await wait_until(lambda: len(attempts) >= 2)
+
+    recorder = run_hearing(scenario, factory, FakeTranscriber(), hearing_config(mic_retry_s=0.01))
+    assert recorder.events == []

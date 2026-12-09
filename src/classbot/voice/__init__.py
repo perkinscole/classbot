@@ -2,6 +2,9 @@
 
 Every `Say` ends with exactly one `SpeakingFinished`, whether it was spoken, interrupted,
 dropped or failed, so other modules can count on it. What is said is never logged.
+
+Each sentence starts being turned into sound as soon as it arrives, while the one before it
+is still playing, so sentences follow each other without a pause.
 """
 
 from __future__ import annotations
@@ -9,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from classbot.bus import Bus
@@ -38,7 +42,9 @@ class Voice:
             synthesizer = PiperSynthesizer(config, root)
         self._synthesizer = synthesizer
         self._speaker = speaker if speaker is not None else open_speaker(config, root)
-        self._queue: asyncio.Queue[tuple[int, Say]] = asyncio.Queue()
+        self._queue: asyncio.Queue[tuple[int, asyncio.Future | None]] = asyncio.Queue()
+        # One worker: sentences are made one at a time, in order.
+        self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice-synth")
         self._next_id = 0
         self._stop: threading.Event | None = None  # stops the utterance in progress
         bus.subscribe(Say, self._on_say)
@@ -54,14 +60,14 @@ class Voice:
             loop.call_soon_threadsafe(self._bus.publish, SpeechLevel(scaled))
 
         while True:
-            utterance_id, say = await self._queue.get()
-            if self._synthesizer is None:
+            utterance_id, synthesis = await self._queue.get()
+            if synthesis is None:
                 self._bus.publish(SpeakingFinished(utterance_id))
                 continue
             stop = self._stop = threading.Event()
             started = False
             try:
-                audio, rate = await asyncio.to_thread(self._synthesizer.synthesize, say.text)
+                audio, rate = await synthesis
                 if not stop.is_set():
                     started = True
                     self._bus.publish(SpeakingStarted(utterance_id))
@@ -79,14 +85,24 @@ class Voice:
     def close(self) -> None:
         if self._stop is not None:
             self._stop.set()
+        self._worker.shutdown(wait=False, cancel_futures=True)
         self._speaker.close()
 
     async def _on_say(self, say: Say) -> None:
         self._next_id += 1
         if say.urgent:  # VO3: drop what is waiting and cut off what is playing
             while not self._queue.empty():
-                dropped_id, _ = self._queue.get_nowait()
+                dropped_id, dropped = self._queue.get_nowait()
+                if dropped is not None:
+                    dropped.cancel()
                 self._bus.publish(SpeakingFinished(dropped_id))
             if self._stop is not None:
                 self._stop.set()
-        self._queue.put_nowait((self._next_id, say))
+        synthesis = None
+        if self._synthesizer is not None:
+            synthesis = asyncio.get_running_loop().run_in_executor(
+                self._worker, self._synthesizer.synthesize, say.text
+            )
+            # A dropped utterance is never awaited. Collect its result so nothing is reported.
+            synthesis.add_done_callback(lambda task: task.cancelled() or task.exception())
+        self._queue.put_nowait((self._next_id, synthesis))
