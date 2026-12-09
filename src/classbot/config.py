@@ -81,8 +81,23 @@ class VisionConfig:
 @dataclass(frozen=True)
 class HearingConfig:
     wake_word: str
-    stt_model: str
+    talk_key: str
+    mic_device: str
+    wav_in: str
+    sample_rate: int
+    chunk_ms: int
+    vad_threshold: float
+    vad_start_s: float
+    vad_end_silence_s: float
+    vad_preroll_s: float
+    listen_timeout_s: float
     max_utterance_s: float
+    stt_model: str
+    stt_language: str
+    stt_device: str
+    stt_compute_type: str
+    wake: str = _choice("key")
+    mic_driver: str = _choice("sounddevice", "wav")
 
 
 @dataclass(frozen=True)
@@ -91,11 +106,20 @@ class BrainConfig:
     model: str
     history_turns: int
     reply_timeout_s: float
+    warmup_timeout_s: float
+    max_sentences: int
+    persona_file: str
+    canned_lines_file: str
 
 
 @dataclass(frozen=True)
 class VoiceConfig:
     piper_voice: str
+    speaker_device: str
+    wav_out: str
+    level_interval_ms: int
+    level_gain: float
+    speaker_driver: str = _choice("sounddevice", "wav")
 
 
 @dataclass(frozen=True)

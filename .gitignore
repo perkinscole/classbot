@@ -11,3 +11,6 @@ dist/
 venv/
 .pytest_cache/
 .ruff_cache/
+
+# Downloaded voices. Large, and fetched per machine.
+models/piper/

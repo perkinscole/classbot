@@ -41,18 +41,43 @@ face_width_m = 0.15               # typical face width, for the rough distance e
 horizontal_fov_deg = 62.2         # Pi Camera v2 datasheet value. TODO: measure on robot
 
 [hearing]
-wake_word = "hey robot"           # open decision, SPEC section 12 item 2
-stt_model = "base.en"
+wake = "key"                      # how listening starts. Only "key" (push to talk) exists so
+                                  # far. Wake word or chest button is open, SPEC section 12 item 2
+wake_word = "hey robot"           # not used yet
+talk_key = "space"                # press in the face window, then speak
+mic_driver = "sounddevice"        # "sounddevice" (a real microphone) or "wav" (a file)
+mic_device = ""                   # empty means the default microphone. TODO: measure on robot
+wav_in = ""                       # 16-bit mono WAV file, for the "wav" driver
+sample_rate = 16000
+chunk_ms = 30
+vad_threshold = 0.02              # loudness that counts as speech, 0 to 1. TODO: measure on robot
+vad_start_s = 0.09                # this much speech in a row starts an utterance
+vad_end_silence_s = 0.8           # this much quiet in a row ends it
+vad_preroll_s = 0.3               # audio kept from just before speech started
+listen_timeout_s = 8.0            # give up if nobody speaks for this long
 max_utterance_s = 15
+stt_model = "base.en"             # start here and measure, SPEC H3
+stt_language = "en"
+stt_device = "auto"               # "auto", "cpu" or "cuda"
+stt_compute_type = "default"
 
 [brain]
 ollama_url = "http://127.0.0.1:11434"
 model = ""                        # chosen in milestone 3
 history_turns = 6
 reply_timeout_s = 8
+warmup_timeout_s = 120            # time allowed for Ollama to load the model at startup
+max_sentences = 3                 # replies are cut off after this many, SPEC B3
+persona_file = "config/persona.md"
+canned_lines_file = "data/canned_lines.toml"
 
 [voice]
-piper_voice = ""                  # chosen in milestone 3
+piper_voice = ""                  # path to a Piper .onnx voice file. Chosen in milestone 3
+speaker_driver = "sounddevice"    # "sounddevice" (a real speaker) or "wav" (a file)
+speaker_device = ""               # empty means the default speaker. TODO: measure on robot
+wav_out = ""                      # where the "wav" driver writes the robot's own speech
+level_interval_ms = 50            # how often the mouth gets a loudness reading
+level_gain = 4.0                  # scales speech loudness into mouth opening
 
 [face]
 fullscreen = false
