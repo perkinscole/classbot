@@ -67,8 +67,8 @@ class EStop(Event):
 @dataclass(frozen=True)
 class PersonSeen(Event):
     track_id: int
-    bbox: tuple[int, int, int, int]
-    """x, y, width, height in pixels."""
+    bbox: tuple[float, float, float, float]
+    """x, y, width, height of the face as fractions of the camera frame (0 to 1)."""
     distance_m: float
     name: str | None = None
     """First name, only for an enrolled person."""
