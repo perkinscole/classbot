@@ -1,0 +1,82 @@
+# The robot's joke book (SPEC B4). The robot only tells jokes from this file.
+# Every joke must suit ages 11 to 14. Tests check each one against the output filter.
+
+[[joke]]
+setup = "Why did the scarecrow win an award?"
+punchline = "Because he was outstanding in his field."
+
+[[joke]]
+setup = "Why don't scientists trust atoms?"
+punchline = "Because they make up everything."
+
+[[joke]]
+setup = "What do you call a fake noodle?"
+punchline = "An impasta."
+
+[[joke]]
+setup = "Why did the math book look sad?"
+punchline = "Because it had too many problems."
+
+[[joke]]
+setup = "What do you call a bear with no teeth?"
+punchline = "A gummy bear."
+
+[[joke]]
+setup = "Why can't a bicycle stand up by itself?"
+punchline = "Because it is two tired."
+
+[[joke]]
+setup = "What did one wall say to the other wall?"
+punchline = "I will meet you at the corner."
+
+[[joke]]
+setup = "Why did the robot go on vacation?"
+punchline = "It needed to recharge its batteries."
+
+[[joke]]
+setup = "What do you call cheese that is not yours?"
+punchline = "Nacho cheese."
+
+[[joke]]
+setup = "Why did the student eat his homework?"
+punchline = "Because the teacher said it was a piece of cake."
+
+[[joke]]
+setup = "What kind of tree fits in your hand?"
+punchline = "A palm tree."
+
+[[joke]]
+setup = "Why was the computer cold?"
+punchline = "It left its Windows open."
+
+[[joke]]
+setup = "What do planets like to read?"
+punchline = "Comet books."
+
+[[joke]]
+setup = "Why did the golfer bring two pairs of pants?"
+punchline = "In case he got a hole in one."
+
+[[joke]]
+setup = "What is a robot's favorite snack?"
+punchline = "Computer chips."
+
+[[joke]]
+setup = "How does the moon cut its hair?"
+punchline = "Eclipse it."
+
+[[joke]]
+setup = "Why are fish so smart?"
+punchline = "Because they live in schools."
+
+[[joke]]
+setup = "What do you call a sleeping dinosaur?"
+punchline = "A dino snore."
+
+[[joke]]
+setup = "Why did the music teacher need a ladder?"
+punchline = "To reach the high notes."
+
+[[joke]]
+setup = "What did the zero say to the eight?"
+punchline = "Nice belt."
