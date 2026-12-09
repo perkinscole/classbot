@@ -17,7 +17,9 @@ dependencies = [
 [project.optional-dependencies]
 # Laptop development with simulated hardware. Filled in as device modules arrive.
 sim = [
-    "opencv-python-headless>=4.8",
+    # Below 5: the 5.1 macOS arm64 build is killed by macOS on import (invalid code
+    # signature), and JetPack on the robot ships OpenCV 4 anyway.
+    "opencv-python-headless>=4.8,<5",
     "sounddevice>=0.4.6",
     "faster-whisper>=1.0",
     "piper-tts>=1.3",
