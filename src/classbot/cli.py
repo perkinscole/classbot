@@ -9,11 +9,15 @@ import signal
 import sys
 from pathlib import Path
 
+from classbot.behavior import Behavior
+from classbot.brain import Brain
 from classbot.bus import Bus
 from classbot.config import Config, ConfigError, load_config
 from classbot.events import ShutdownRequested
 from classbot.face import Face
+from classbot.hearing import Hearing
 from classbot.vision import Vision
+from classbot.voice import Voice
 
 log = logging.getLogger("classbot")
 
@@ -89,8 +93,13 @@ async def _run(config: Config, duration: float | None) -> None:
         stop.set()
 
     bus.subscribe(ShutdownRequested, on_shutdown)
+    Behavior(bus)
     face = Face(bus, config.face)
     vision = Vision(bus, config.vision, config.root)
+    hearing = Hearing(bus, config.hearing, config.root)
+    brain = Brain(bus, config.brain, config.root)
+    voice = Voice(bus, config.voice, config.root)
+    modules = {"face": face, "vision": vision, "hearing": hearing, "brain": brain, "voice": voice}
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, stop.set)
@@ -98,11 +107,8 @@ async def _run(config: Config, duration: float | None) -> None:
             pass
 
     stopper = asyncio.create_task(stop.wait(), name="stop")
-    tasks = [
-        stopper,
-        asyncio.create_task(face.run(), name="face"),
-        asyncio.create_task(vision.run(), name="vision"),
-    ]
+    tasks = [stopper]
+    tasks += [asyncio.create_task(m.run(), name=name) for name, m in modules.items()]
     log.info("%s started, profile %s", config.robot.name, config.profile)
     try:
         done, _ = await asyncio.wait(tasks, timeout=duration, return_when=asyncio.FIRST_COMPLETED)
@@ -112,6 +118,8 @@ async def _run(config: Config, duration: float | None) -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        for module in (hearing, brain, voice):
+            module.close()
         await asyncio.to_thread(vision.close)
         face.close()
         await bus.stop()

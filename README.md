@@ -3,20 +3,59 @@
 Software for a one-meter-tall classroom robot on a Jetson Orin Nano. It runs fully offline.
 `SPEC.md` is the source of truth for what it does and in what order it gets built.
 
-Status: milestone 2 (vision). `classbot run --profile sim` opens an 800x480 window with the
-animated face and turns on the webcam. The eyes follow the nearest face. Faces are only found,
-never identified, and no image is saved. The voice loop and personality come next, then driving
-once the robot is built.
+Status: milestone 3 (voice loop), laptop half. `classbot run --profile sim` opens the face,
+turns on the webcam, and can hold a spoken conversation once the three models below are set up.
+Personality (jokes, output filter, actions) comes next, then driving once the robot is built.
 
-If there is no webcam the app still runs, and tries the camera again every few seconds.
+There is no output filter yet, so the model's replies are spoken as they come. Do not put this
+in front of students until the Personality milestone is done.
+
+## Talking to it
+
+1. Press `Space` in the face window. The face changes to listening.
+2. Speak. It stops listening when you pause.
+3. It thinks, answers out loud, then listens again for a follow-up. No key needed.
+4. If nobody speaks for a few seconds it goes back to idle.
+
+The microphone is open only while the face shows listening. Nothing heard or said is saved or
+logged.
+
+## One-time setup for speech
+
+Each part is optional. The app starts without any of them and logs a warning saying what is
+missing. Which models the robot will use is not decided yet (SPEC section 12), so the config
+ships with the language model and voice blank. Set them for your laptop in `config/sim.toml` or
+with environment variables. The names below are examples only.
+
+```
+# Speech-to-text: fetch the model named in [hearing] stt_model. Needs the internet once.
+python scripts/fetch_models.py
+
+# Voice: download a Piper voice, then point the config at its .onnx file.
+python -m piper_tts.download_voices en_US-lessac-medium --download-dir models/piper
+export CLASSBOT_VOICE__PIPER_VOICE=models/piper/en_US-lessac-medium.onnx
+
+# Language model: install Ollama, pull a small model, then name it in the config.
+ollama pull llama3.2:3b
+export CLASSBOT_BRAIN__MODEL=llama3.2:3b
+```
+
+On Linux the microphone and speaker also need PortAudio: `sudo apt install libportaudio2`.
+
+If the microphone never notices you, or never stops listening, adjust `[hearing] vad_threshold`
+(lower for a quiet microphone, higher for a noisy room).
 
 ## Face window keys
 
 | Key | What it does |
 | --- | --- |
+| `Space` | Push to talk: start listening |
 | `1` to `8` | Preview an expression: idle, listening, thinking, talking, happy, confused, sleepy, alarmed |
 | `Tab` | Show or hide the status strip (battery, state, last transcript) |
 | `Esc` | Quit |
+
+The webcam finds faces so the eyes can follow the nearest one. Faces are only found, never
+identified, and no image is saved. If there is no webcam the app still runs.
 
 On a machine with no screen, set `SDL_VIDEODRIVER=dummy` to run without a window.
 
