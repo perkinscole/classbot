@@ -10,9 +10,11 @@ from classbot.config import FaceConfig
 from classbot.events import (
     BatteryState,
     Expression,
+    KeyPressed,
     PersonLost,
     PersonSeen,
     ShutdownRequested,
+    SpeechLevel,
     StateChanged,
     Transcript,
 )
@@ -45,6 +47,7 @@ class Face:
         bus.subscribe(PersonSeen, self._on_person_seen)
         bus.subscribe(PersonLost, self._on_person_lost)
         bus.subscribe(Expression, self._on_expression)
+        bus.subscribe(SpeechLevel, self._on_speech_level)
         bus.subscribe(BatteryState, self._on_battery)
         bus.subscribe(StateChanged, self._on_state)
         bus.subscribe(Transcript, self._on_transcript)
@@ -84,9 +87,14 @@ class Face:
             self.status_visible = not self.status_visible
         elif key in _PREVIEW_KEYS:
             self.animator.set_expression(_PREVIEW_KEYS[key])
+        if key != QUIT:
+            self._bus.publish(KeyPressed(key))
 
     async def _on_expression(self, event: Expression) -> None:
         self.animator.set_expression(event.name)
+
+    async def _on_speech_level(self, event: SpeechLevel) -> None:
+        self.animator.set_mouth_level(event.level)
 
     async def _on_person_seen(self, event: PersonSeen) -> None:
         self._people[event.track_id] = event
