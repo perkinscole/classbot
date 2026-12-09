@@ -61,6 +61,20 @@ class SafetyConfig:
 @dataclass(frozen=True)
 class VisionConfig:
     recognition_enabled: bool
+    camera_index: int
+    csi_sensor_id: int
+    images_dir: str
+    width: int
+    height: int
+    fps: int
+    retry_s: float
+    detector_model: str
+    score_threshold: float
+    nms_threshold: float
+    track_min_iou: float
+    lost_after_s: float
+    face_width_m: float
+    horizontal_fov_deg: float
     driver: str = _choice("webcam", "csi", "images")
 
 
@@ -97,6 +111,7 @@ class FaceConfig:
     glance_min_s: float
     glance_max_s: float
     glance_range: float
+    follow_gain: float
     status_key: str
     quit_key: str
 
@@ -109,6 +124,8 @@ class BehaviorConfig:
 @dataclass(frozen=True)
 class Config:
     profile: str
+    root: Path
+    """The folder that holds config/. Relative paths in the config are resolved against it."""
     robot: RobotConfig
     drive: DriveConfig
     safety: SafetyConfig
@@ -120,7 +137,9 @@ class Config:
     behavior: BehaviorConfig
 
 
-_SECTIONS: dict[str, type] = {f.name: f.type for f in fields(Config) if f.name != "profile"}
+_SECTIONS: dict[str, type] = {
+    f.name: f.type for f in fields(Config) if f.name not in ("profile", "root")
+}
 
 
 def find_config_dir(explicit: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
@@ -164,7 +183,7 @@ def load_config(
     if missing:
         raise ConfigError(f"missing config section(s): {', '.join(missing)}")
     sections = {name: _build(cls, name, merged[name]) for name, cls in _SECTIONS.items()}
-    return Config(profile=profile, **sections)
+    return Config(profile=profile, root=directory.resolve().parent, **sections)
 
 
 def _read(path: Path) -> dict[str, dict[str, Any]]:

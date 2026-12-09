@@ -25,6 +25,20 @@ battery_critical_v = 9.9
 [vision]
 driver = "webcam"                 # "webcam", "csi", "images"
 recognition_enabled = false       # stays off by default, SPEC P1
+camera_index = 0                  # which webcam, for the "webcam" driver
+csi_sensor_id = 0                 # TODO: measure on robot (which CSI connector the camera is on)
+images_dir = ""                   # folder of test images, for the "images" driver
+width = 640
+height = 480
+fps = 15
+retry_s = 5.0                     # wait this long before trying a missing camera again
+detector_model = "models/face_detection_yunet_2023mar.onnx"
+score_threshold = 0.7             # how sure the detector must be that it sees a face
+nms_threshold = 0.3
+track_min_iou = 0.2               # overlap needed to count as the same face as last frame
+lost_after_s = 1.0                # a face unseen for this long is gone
+face_width_m = 0.15               # typical face width, for the rough distance estimate
+horizontal_fov_deg = 62.2         # Pi Camera v2 datasheet value. TODO: measure on robot
 
 [hearing]
 wake_word = "hey robot"           # open decision, SPEC section 12 item 2
@@ -52,6 +66,7 @@ blink_duration_s = 0.15
 glance_min_s = 1.0                # small eye movements while idle
 glance_max_s = 4.0
 glance_range = 0.3                # how far a glance goes, 0 to 1
+follow_gain = 1.5                 # how strongly the eyes turn toward a person
 status_key = "tab"                # shows or hides the status strip
 quit_key = "escape"
 

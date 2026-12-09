@@ -15,8 +15,11 @@ dependencies = [
 
 [project.optional-dependencies]
 # Laptop development with simulated hardware. Filled in as device modules arrive.
-sim = []
-# The robot itself (Jetson Orin Nano, ARM64). Filled in as device modules arrive.
+sim = [
+    "opencv-python-headless>=4.8",
+]
+# The robot itself (Jetson Orin Nano, ARM64). OpenCV is left out on purpose: the pip build
+# has no GStreamer, which the CSI camera needs. Use the OpenCV that JetPack installs.
 jetson = []
 dev = [
     "pytest>=8",
