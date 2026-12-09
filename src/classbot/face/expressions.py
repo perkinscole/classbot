@@ -70,7 +70,7 @@ def _clamp(value: float, low: float, high: float) -> float:
 
 
 class FaceAnimator:
-    """Eases toward the current expression and adds blinks, glances and mouth movement."""
+    """Eases toward the current expression and adds blinks, glances, gaze and mouth movement."""
 
     def __init__(self, config: FaceConfig, rng: random.Random | None = None) -> None:
         self._config = config
@@ -84,6 +84,7 @@ class FaceAnimator:
         self._glance = (0.0, 0.0)
         self._mouth_target = 0.0
         self._mouth = 0.0
+        self._look_at: tuple[float, float] | None = None
 
     def set_expression(self, name: str) -> None:
         if name not in EXPRESSIONS:
@@ -93,6 +94,13 @@ class FaceAnimator:
     def set_mouth_level(self, level: float) -> None:
         """Loudness of the speech being played, 0 to 1. Opens the mouth further (F3)."""
         self._mouth_target = _clamp(level, 0.0, 1.0)
+
+    def look_at(self, gaze: tuple[float, float] | None) -> None:
+        """Turn the eyes toward a point (gaze x and y, -1 to 1), or None to stop (F5)."""
+        if gaze is None:
+            self._look_at = None
+        else:
+            self._look_at = (_clamp(gaze[0], -1.0, 1.0), _clamp(gaze[1], -1.0, 1.0))
 
     def update(self, dt: float) -> None:
         """Advance the animation by `dt` seconds."""
@@ -134,7 +142,9 @@ class FaceAnimator:
             self._blink_in = self._next_blink()
 
     def _update_glance(self, dt: float, amount: float) -> None:
-        if self.expression == "idle":
+        if self._look_at is not None:
+            self._glance_target = self._look_at
+        elif self.expression == "idle":
             self._glance_in -= dt
             if self._glance_in <= 0:
                 reach = self._config.glance_range

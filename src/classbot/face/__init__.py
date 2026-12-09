@@ -7,7 +7,15 @@ import random
 
 from classbot.bus import Bus
 from classbot.config import FaceConfig
-from classbot.events import BatteryState, Expression, ShutdownRequested, StateChanged, Transcript
+from classbot.events import (
+    BatteryState,
+    Expression,
+    PersonLost,
+    PersonSeen,
+    ShutdownRequested,
+    StateChanged,
+    Transcript,
+)
 from classbot.face.expressions import EXPRESSIONS, FaceAnimator
 from classbot.face.renderer import QUIT, Display, PygameDisplay
 
@@ -33,6 +41,9 @@ class Face:
         self._volts: float | None = None
         self._state: str | None = None
         self._transcript: str | None = None
+        self._people: dict[int, PersonSeen] = {}
+        bus.subscribe(PersonSeen, self._on_person_seen)
+        bus.subscribe(PersonLost, self._on_person_lost)
         bus.subscribe(Expression, self._on_expression)
         bus.subscribe(BatteryState, self._on_battery)
         bus.subscribe(StateChanged, self._on_state)
@@ -76,6 +87,25 @@ class Face:
 
     async def _on_expression(self, event: Expression) -> None:
         self.animator.set_expression(event.name)
+
+    async def _on_person_seen(self, event: PersonSeen) -> None:
+        self._people[event.track_id] = event
+        self._follow_nearest()
+
+    async def _on_person_lost(self, event: PersonLost) -> None:
+        self._people.pop(event.track_id, None)
+        self._follow_nearest()
+
+    def _follow_nearest(self) -> None:
+        """Look toward the closest person, or stop following when nobody is there (F5)."""
+        if not self._people:
+            self.animator.look_at(None)
+            return
+        x, y, w, h = min(self._people.values(), key=lambda p: p.distance_m).bbox
+        gain = self._config.follow_gain
+        # The screen faces the person, so a face on the left of the camera frame is on the
+        # right of the screen as the person sees it.
+        self.animator.look_at((gain * (1.0 - 2.0 * (x + w / 2)), gain * (2.0 * (y + h / 2) - 1.0)))
 
     async def _on_battery(self, event: BatteryState) -> None:
         self._volts = event.volts
