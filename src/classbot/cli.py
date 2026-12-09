@@ -97,7 +97,7 @@ async def _run(config: Config, duration: float | None) -> None:
     face = Face(bus, config.face)
     vision = Vision(bus, config.vision, config.root)
     hearing = Hearing(bus, config.hearing, config.root)
-    brain = Brain(bus, config.brain, config.root)
+    brain = Brain(bus, config.brain, config.root, config.robot.name)
     voice = Voice(bus, config.voice, config.root)
     modules = {"face": face, "vision": vision, "hearing": hearing, "brain": brain, "voice": voice}
     for sig in (signal.SIGINT, signal.SIGTERM):

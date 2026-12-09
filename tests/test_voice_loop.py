@@ -49,6 +49,7 @@ def run_loop(sounds, heard, replies):
             bus,
             replace(FULL.brain, model="test-model"),
             FULL.root,
+            "Testbot",
             FakeLlm(*replies),
             random.Random(1),
         )

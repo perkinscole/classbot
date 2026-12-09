@@ -108,8 +108,12 @@ class BrainConfig:
     reply_timeout_s: float
     warmup_timeout_s: float
     max_sentences: int
+    max_sentence_chars: int
+    actions: str
     persona_file: str
     canned_lines_file: str
+    jokes_file: str
+    blocklist_file: str
 
 
 @dataclass(frozen=True)

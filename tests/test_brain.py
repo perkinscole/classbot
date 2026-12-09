@@ -50,18 +50,19 @@ def test_splitting_handles_pieces_numbers_and_quotes():
 
 
 def test_persona_and_canned_lines_load_from_their_files():
-    persona = load_persona(FULL.root / CONFIG.persona_file)
+    persona = load_persona(FULL.root / CONFIG.persona_file, "Testbot")
     assert "one to three short sentences" in persona
+    assert "You are Testbot" in persona and "{name}" not in persona
     assert len(CANNED) >= 1 and all(isinstance(line, str) and line for line in CANNED)
 
 
 def test_missing_or_empty_persona_and_bad_canned_lines_are_errors(tmp_path):
     with pytest.raises(PersonaError):
-        load_persona(tmp_path / "none.md")
+        load_persona(tmp_path / "none.md", "Testbot")
     (tmp_path / "empty.md").write_text("  \n")
     with pytest.raises(PersonaError):
-        load_persona(tmp_path / "empty.md")
-    (tmp_path / "lines.toml").write_text("model_unavailable = []\n")
+        load_persona(tmp_path / "empty.md", "Testbot")
+    (tmp_path / "lines.toml").write_text('model_unavailable = ["Hello."]\n')
     with pytest.raises(PersonaError):
         load_canned_lines(tmp_path / "lines.toml")
     with pytest.raises(PersonaError):
@@ -75,7 +76,7 @@ def run_brain(scenario, llm, config=CONFIG):
     async def main():
         bus = Bus()
         recorder = Recorder(bus, Say, ReplyFinished)
-        brain = Brain(bus, config, FULL.root, llm, random.Random(1))
+        brain = Brain(bus, config, FULL.root, "Testbot", llm, random.Random(1))
         try:
             await scenario(bus, recorder, brain)
         finally:

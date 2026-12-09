@@ -68,8 +68,14 @@ history_turns = 6
 reply_timeout_s = 8
 warmup_timeout_s = 120            # time allowed for Ollama to load the model at startup
 max_sentences = 3                 # replies are cut off after this many, SPEC B3
+max_sentence_chars = 300          # a longer sentence is stopped by the output filter, SPEC B6
+# Actions the model may ask for (SPEC B7), separated by commas. turn_to_speaker and
+# spin_once move the robot, so add them only once the Drive milestone is done.
+actions = "tell_joke,set_expression,go_idle"
 persona_file = "config/persona.md"
 canned_lines_file = "data/canned_lines.toml"
+jokes_file = "data/jokes.toml"
+blocklist_file = "data/blocklist.toml"
 
 [voice]
 piper_voice = ""                  # path to a Piper .onnx voice file. Chosen in milestone 3

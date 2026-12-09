@@ -13,21 +13,22 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
-REQUIRED_CANNED_LINES = ("model_unavailable",)
+REQUIRED_CANNED_LINES = ("model_unavailable", "deflection")
 
 
 class PersonaError(Exception):
     """The persona or canned-lines file is missing or malformed."""
 
 
-def load_persona(path: Path) -> str:
+def load_persona(path: Path, name: str) -> str:
+    """Read the persona prompt, putting the robot's name wherever the file says {name}."""
     try:
         text = path.read_text(encoding="utf-8").strip()
     except OSError as exc:
         raise PersonaError(f"could not read persona file {path}: {exc}") from exc
     if not text:
         raise PersonaError(f"persona file {path} is empty")
-    return text
+    return text.replace("{name}", name)
 
 
 def load_canned_lines(path: Path) -> dict[str, list[str]]:
