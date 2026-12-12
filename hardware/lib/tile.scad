@@ -1,18 +1,10 @@
-// Classbot body panels, version 0 (first fit test).
+// Classbot printed-shell building blocks: the tile and the corner post.
 //
-// Printed tiles that bolt edge to edge into a box around the robot's body, with posts at
-// the four corners. Print every part with its outside face down on the bed: no supports.
-//
-// All sizes are in millimeters. Change the numbers in "Body size" once the aluminum frame
-// is built and measured, then export again (see README.md in this folder).
-
-part = "assembly"; // test_pair | test_post | front_left | front_right | side | post | assembly
-
-/* [Body size] */
-body_w = 360;      // outside width of the body, post to post
-body_d = 240;      // outside depth
-rows = 3;          // tiles stacked up each wall
-row_h = 196;       // height of one tile. rows * row_h = body height (588)
+// A tile is a thin face with a bolting rim around the inside. Tiles bolt edge to edge with
+// M3 screws, and a round tab on one tile presses into a socket on the next. Corner posts
+// join two walls; tiles screw into M3 heat-set inserts pressed into the posts.
+// Print tiles with the outside face down on the bed: no supports. All sizes in millimeters.
+// This file only defines shapes. robot.scad uses them.
 
 /* [Tile] */
 skin = 2.0;        // thickness of the outside face
@@ -39,9 +31,6 @@ post_r = 6;        // rounding of its outside corner
 
 $fn = 48;
 hole_z = skin + flange_h / 2 + 0.5; // height of the screw holes above the outside face
-
-front_w = (body_w - 2 * post) / 2;  // two tiles across the front and the back
-side_w = body_d - 2 * post;         // one tile across each side
 
 function hole_positions(len) =
     len < 3 * hole_inset ? [len / 2] : [hole_inset, len / 2, len - hole_inset];
@@ -109,45 +98,3 @@ module corner_post(h) {
     }
 }
 
-// ---- parts as they go on the print bed ----
-module front_left()  { tile(front_w, row_h, tabs = [0, 1, 0, 1], sockets = [0, 0, 1, 0]); }
-module front_right() { tile(front_w, row_h, tabs = [0, 0, 0, 1], sockets = [1, 0, 1, 0]); }
-module side_tile()   { tile(side_w, row_h); }
-
-// A small pair that uses every feature. Print this first.
-module test_pair() {
-    tile(60, 60, tabs = [0, 1, 0, 0], sockets = [0, 0, 0, 0]);
-    translate([75, 0, 0]) tile(60, 60, tabs = [0, 0, 0, 0], sockets = [1, 0, 0, 0]);
-}
-
-// ---- the whole body, to check that it fits together ----
-module wall(n, w, colors) {
-    for (r = [0 : rows - 1]) for (c = [0 : n - 1])
-        color(colors[(r * 2 + c * 3) % len(colors)])
-            translate([c * w + gap / 2, 0, r * row_h + gap / 2]) mirror([0, 1, 0]) rotate([90, 0, 0])
-                children(c);
-}
-module assembly() {
-    pal = ["#ff5a5f", "#ffb400", "#00a699", "#3d7eff", "#9b5de5", "#f15bb5", "#8ac926", "#ff924c"];
-    // front (y = 0, facing -y) and back
-    translate([post, 0, 0]) wall(2, front_w, pal) { front_left(); front_right(); }
-    translate([body_w - post, body_d, 0]) rotate([0, 0, 180]) wall(2, front_w, [for (i = [3 : 7]) pal[i]]) { front_left(); front_right(); }
-    // sides
-    translate([body_w, post, 0]) rotate([0, 0, 90]) wall(1, side_w, [for (i = [1 : 6]) pal[i]]) { side_tile(); }
-    translate([0, body_d - post, 0]) rotate([0, 0, -90]) wall(1, side_w, [for (i = [4 : 7]) pal[i]]) { side_tile(); }
-    // posts
-    for (r = [0 : rows - 1]) color("white") translate([0, 0, r * row_h + gap / 2]) {
-        corner_post(row_h);
-        translate([body_w, 0, 0]) rotate([0, 0, 90]) corner_post(row_h);
-        translate([body_w, body_d, 0]) rotate([0, 0, 180]) corner_post(row_h);
-        translate([0, body_d, 0]) rotate([0, 0, 270]) corner_post(row_h);
-    }
-}
-
-if (part == "test_pair") test_pair();
-else if (part == "test_post") corner_post(60);
-else if (part == "front_left") front_left();
-else if (part == "front_right") front_right();
-else if (part == "side") side_tile();
-else if (part == "post") rotate([-90, 0, 0]) corner_post(row_h); // lying down prints stronger
-else assembly();
