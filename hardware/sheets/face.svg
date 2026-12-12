@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 295 512" font-family="Helvetica,Arial,sans-serif" font-size="13">
+<rect x="46" y="46" width="203.2" height="420.0" rx="3.4" fill="#d5dade" stroke="#111827" stroke-width="1.5"/>
+<circle cx="71.5" cy="432.0" r="2.9" fill="#1d4ed8" stroke="#111827" stroke-width="0"/>
+<circle cx="223.7" cy="432.0" r="2.9" fill="#1d4ed8" stroke="#111827" stroke-width="0"/>
+<circle cx="71.5" cy="80.0" r="2.9" fill="#1d4ed8" stroke="#111827" stroke-width="0"/>
+<circle cx="223.7" cy="80.0" r="2.9" fill="#1d4ed8" stroke="#111827" stroke-width="0"/>
+<text x="147.6" y="32" text-anchor="middle" font-weight="700">119.7 mm</text>
+<text x="32" y="256.0" text-anchor="middle" font-weight="700" transform="rotate(-90 32 256.0)">247.4 mm</text>
+<text x="46" y="500" font-size="11" fill="#374151">Seen from outside the robot. Blue dots: 3.4 mm screw holes. Measure from the bottom left corner.</text>
+</svg>
