@@ -60,15 +60,16 @@ fender_len = 120;
 lid_t = 3;
 
 /* [Body] */
-body_w = 270;
-body_d = 150;
-body_y0 = 250;          // front face of the body. Puts a side-tile screw in line with the masts.
+body_w = 360;
+body_d = 260;
+body_y0 = 138;          // front face of the body. Puts a side-tile screw in line with the masts.
+lidar_y = 85;           // centre of the lidar, back from the front of the base
 body_rows = 4;
 
 /* [Head] */
 head_w = 424;
-head_d = 240;
-head_y0 = 173;
+head_d = 250;
+head_y0 = 133;
 head_post_len = 245;
 head_plate_t = 4;
 groove_w = 3.4;         // slot that holds the 3 mm face and window panels
@@ -97,8 +98,9 @@ fender_out = base_w / 2 + wheel_gap + wheel_w + 8 - skirt_x;
 body_z0 = skirt_top + lid_t;
 body_row_h = (head_floor_z - head_plate_t - body_z0) / body_rows;
 body_wide_w = body_w - 2 * post;
-body_half_w = body_wide_w / 2;        // two tiles across the front and the back
-body_side_w = body_d - 2 * post;
+body_tile_w = body_wide_w / 3;        // three tiles across the front and the back
+body_side_w = (body_d - 2 * post) / 2;  // two tiles along each side
+arm_len = body_w / 2 - hole_z - (mast_gap / 2 + bar) + 4.5;  // mast to the side tiles' screws
 face_h = head_post_len + 2 * groove_d - 0.6;
 face_total = head_w - 2 * (post - post_groove) - 0.6;
 face_side_w = 120;
@@ -165,7 +167,7 @@ module electrics() {
     color("#6b21a8") translate([70, 150, z + 6]) cube([32, 22, 4]);     // sensor multiplexer
 }
 module lidar() {
-    translate([0, 120, body_z0]) {
+    translate([0, lidar_y, body_z0]) {
         translate([-28, -28, 0]) cube([56, 56, 22]);
         translate([0, 0, 22]) cylinder(d = 52, h = lidar_sz[2] - 22);
     }
@@ -175,7 +177,7 @@ module tof_sensors() {
 }
 module speaker() { translate([0, body_y0 + 4, body_z0 + (body_rows - 0.5) * body_row_h]) rotate([-90, 0, 0]) cylinder(d = spk_d, h = spk_h); }
 module estop() {
-    translate([body_half_w / 2 - 16, body_y0 + body_d, body_z0 + (body_rows - 1 + 0.62) * body_row_h]) rotate([-90, 0, 0]) {
+    translate([0, body_y0 + body_d, body_z0 + (body_rows - 1 + 0.62) * body_row_h]) rotate([-90, 0, 0]) {
         color("#ffd400") cylinder(d = 60, h = 4);
         color("#d0021b") translate([0, 0, 4]) cylinder(d = 40, h = 26);
     }
@@ -274,42 +276,50 @@ module skirt_bracket() {
     }
 }
 
-// ---- lid over the skirt, in four pieces. Drawn top face up, for the robot's right side. ----
-lid_seam_y = (skirt_y0 + skirt_y1) / 2;
+// ---- lid over the skirt, in six pieces. Drawn top face up, for the robot's right side. ----
+// front: in front of the body (the left one is the battery hatch). mid: beside the body,
+// over the wheel. rear: beside and behind the body.
+lid_a = body_y0 - 2;                                  // front | mid
+lid_b = skirt_y0 + post + sk_side_w + fender_len;     // mid | rear
 ped = 62; // room left for the lidar stand
+open_x = body_w / 2 - 16;                             // opening inside the body
+open_y0 = body_y0 + 16;
+open_y1 = body_y0 + body_d - 16;
+feet_x = [for (c = [0, 1, 2]) for (h = [25, body_tile_w - 25]) if (c * body_tile_w + h > body_wide_w / 2) c * body_tile_w + h - body_wide_w / 2];
+feet_y = [for (c = [0, 1]) for (h = [25, body_side_w - 25]) body_y0 + post + c * body_side_w + h];
+function body_feet() = concat(
+    [for (x = feet_x) [x, body_y0 + hole_z]],
+    [for (x = feet_x) [x, body_y0 + body_d - hole_z]],
+    [for (y = feet_y) [body_w / 2 - hole_z, y]]);
 module lid_holes(pts, d) { for (p = pts) translate([p[0], p[1], -1]) cylinder(d = d, h = lid_t + 20); }
-module lid_ribs(x0, y0, x1, y1) {
-    translate([x0, y0, -8]) cube([x1 - x0, 2.4, 8]);
-    translate([x0, y0, -8]) cube([2.4, y1 - y0, 8]);
-}
 module lid_front_R() {
+    x0 = ped / 2 + 2;
     difference() {
         union() {
-            translate([0, skirt_y0, 0]) cube([skirt_x, lid_seam_y - skirt_y0, lid_t]);
-            lid_ribs(ped / 2 + 2, skirt_y0 + post, skirt_x - post, lid_seam_y - 2.4);
-            translate([ped / 2 + 2, lid_seam_y - 2.4, -8]) cube([skirt_x - post - ped / 2 - 2, 2.4, 8]);
+            translate([0, skirt_y0, 0]) cube([skirt_x, lid_a - skirt_y0, lid_t]);
+            translate([x0, skirt_y0 + post, -8]) cube([skirt_x - post - x0, 2.4, 8]);
+            translate([x0, lid_a - 2.4, -8]) cube([skirt_x - post - x0, 2.4, 8]);
+            translate([x0, skirt_y0 + post, -8]) cube([2.4, lid_a - skirt_y0 - post, 8]);
         }
-        translate([-1, 120 - ped / 2, -10]) cube([ped / 2 + 1, ped, 30]);
+        translate([-1, lidar_y - ped / 2, -10]) cube([ped / 2 + 1, ped, 30]);
         lid_holes([[25, -bracket_v], [base_w / 2 + bracket_v, sk_side_w - 25]], hole_d);
     }
 }
-function body_feet() = [
-    [body_wide_w / 2 - 25, body_y0 + hole_z],
-    [body_wide_w / 2 - 25, body_y0 + body_d - hole_z],
-    for (dy = hole_positions(body_side_w)) [body_w / 2 - hole_z, body_y0 + post + dy]
-];
-module lid_rear_R() {
+module lid_back_part(y0, y1) {
     difference() {
         union() {
-            translate([0, lid_seam_y, 0]) cube([skirt_x, skirt_y1 - lid_seam_y, lid_t]);
-            for (p = body_feet()) translate([p[0], p[1], -5]) cylinder(d = 9, h = 5);
-            translate([body_w / 2 + 8, lid_seam_y, -8]) cube([skirt_x - post - body_w / 2 - 8, 2.4, 8]);
+            translate([0, y0, 0]) cube([skirt_x, y1 - y0, lid_t]);
+            for (p = body_feet()) if (p[1] > y0 && p[1] < y1) translate([p[0], p[1], -5]) cylinder(d = 9, h = 5);
         }
-        // opening inside the body for the masts and the cables
-        translate([-1, body_y0 + post - 2, -10]) cube([body_w / 2 - post + 3, body_d - 2 * post + 4, 30]);
-        lid_holes([[25, base_d + bracket_v], [base_w / 2 + bracket_v, skirt_d - 2 * post - sk_side_w + 25]], hole_d);
-        for (p = body_feet()) translate([p[0], p[1], lid_t - insert_depth]) cylinder(d = insert_d, h = insert_depth + 1);
+        translate([-1, open_y0, -10]) cube([open_x + 1, open_y1 - open_y0, 30]);
+        for (p = body_feet()) if (p[1] > y0 && p[1] < y1) translate([p[0], p[1], lid_t - insert_depth]) cylinder(d = insert_d, h = insert_depth + 1);
+        children();
     }
+}
+module lid_mid_R() { lid_back_part(lid_a, lid_b); }
+module lid_rear_R() {
+    lid_back_part(lid_b, skirt_y1)
+        lid_holes([[25, base_d + bracket_v], [base_w / 2 + bracket_v, skirt_d - 2 * post - sk_side_w + 25]], hole_d);
 }
 
 // Stand that lifts the lidar from the deck to just above the lid. Print it upside down.
@@ -333,24 +343,28 @@ module lidar_stand() {
 }
 
 // ---- body ----
-module body_half_L() { tile(body_half_w, body_row_h, tabs = [0, 1, 0, 1], sockets = [0, 0, 1, 0]); }
-module body_half_R() { tile(body_half_w, body_row_h, tabs = [0, 0, 0, 1], sockets = [1, 0, 1, 0]); }
-module body_half_R_top() { tile(body_half_w, body_row_h, tabs = [0, 0, 0, 0], sockets = [1, 0, 1, 0]); }
-// The chest tile is one wide piece, because the speakerphone is wider than a half tile.
-module body_front_speaker() {
+// Body tiles have a tab on top and a socket below. Tiles side by side are lined up by the
+// screws through their rims.
+module body_tile() { tile(body_tile_w, body_row_h, tabs = [0, 0, 0, 1], sockets = [0, 0, 1, 0]); }
+module body_tile_top() { tile(body_tile_w, body_row_h, tabs = [0, 0, 0, 0], sockets = [0, 0, 1, 0]); }
+// The top row of the front is narrow, wide, narrow, because the speakerphone is wider than
+// one tile.
+chest_w = 2 * body_tile_w;
+module body_chest() {
     difference() {
-        tile(body_wide_w, body_row_h, tabs = [0, 0, 0, 0], sockets = [0, 0, 1, 0]);
-        translate([body_wide_w / 2, body_row_h / 2, -1]) {
+        tile(chest_w, body_row_h, tabs = [0, 0, 0, 0], sockets = [0, 0, 1, 0]);
+        translate([chest_w / 2, body_row_h / 2, -1]) {
             cylinder(d = spk_d + 1, h = 30);
             for (a = [45 : 90 : 315]) rotate([0, 0, a]) translate([spk_d / 2 + 8, 0, 0]) cylinder(d = hole_d, h = 30);
             translate([0, 0, 1 + skin]) cylinder(d = spk_d + 31, h = 30);   // flat seat for the cup: no ribs here
         }
     }
 }
+module body_chest_side() { tile(body_tile_w / 2, body_row_h, tabs = [0, 0, 0, 0], sockets = [0, 0, 0, 0]); }
 module body_back_estop() {
     difference() {
-        tile(body_half_w, body_row_h, tabs = [0, 1, 0, 0], sockets = [0, 0, 1, 0]);
-        translate([body_half_w / 2 + 16, body_row_h * 0.62, -1]) cylinder(d = estop_hole, h = 30);
+        body_tile_top();
+        translate([body_tile_w / 2, body_row_h * 0.62, -1]) cylinder(d = estop_hole, h = 30);
     }
 }
 module body_side() { tile(body_side_w, body_row_h, tabs = [0, 0, 0, 1], sockets = [0, 0, 1, 0]); }
@@ -371,15 +385,17 @@ module speaker_cup() {
 }
 
 // Bolts to a slot of a mast and gives an M3 insert to screw panels to. The top face is
-// w = 0, v points away from the mast.
-module mast_clip() {
+// w = 0, v points away from the mast. The short one holds the head floor; the long one
+// (mast_arm) reaches out to the body's side tiles.
+module mast_clip(L = 18.5, t = 6.5) {
     difference() {
         translate([-10, 0, 0]) rotate([90, 0, 90]) linear_extrude(20)
-            polygon([[0, 0], [18.5, 0], [18.5, -6.5], [12, -6.5], [4, -14], [4, -32], [0, -32]]);
-        translate([0, -1, -22]) rotate([-90, 0, 0]) cylinder(d = 5.5, h = 10);
-        translate([0, 14, -insert_depth]) cylinder(d = insert_d, h = insert_depth + 1);
+            polygon([[0, 0], [L, 0], [L, -t], [12, -t], [4, -t - 7.5], [4, -34], [0, -34]]);
+        translate([0, -1, -24]) rotate([-90, 0, 0]) cylinder(d = 5.5, h = 10);
+        translate([0, L - 4.5, -insert_depth]) cylinder(d = insert_d, h = insert_depth + 1);
     }
 }
+module mast_arm() { mast_clip(arm_len, 8); }
 
 // ---- head ----
 hx = head_w / 2;
@@ -419,8 +435,8 @@ module head_floor_rear_R() {
         translate([mast_x - bar / 2 - 0.4, f_y, -10]) cube([bar + 0.8, bar + 0.4, 30]);
         translate([hx - pc, hy1 - pc, -10]) cylinder(d = hole_d, h = 30);
         translate([mast_x, f_y + bar + 14, -10]) cylinder(d = hole_d, h = 30);
-        translate([-1, f_y + bar + 12, -10]) cube([26, 60, 30]);               // cables up from the body
-        vent_slots(body_w / 2 + 16, hx - post - 8, f_y + bar + 30, 5);
+        translate([-1, f_y + bar + 12, -10]) cube([26, 40, 30]);               // cables up from the body
+        vent_slots(50, 150, f_y + bar + 34, 3);
     }
 }
 // Head top plate, right half. Drawn with its grooved underside at z = 0 facing down.
@@ -430,7 +446,7 @@ module head_top_R() {
         translate([0, 0, groove_d]) head_grooves(true, true);
         for (y = [head_y0 + pc, hy1 - pc]) translate([hx - pc, y, -10]) cylinder(d = hole_d, h = 30);
         for (x = [60, 150]) translate([x, mast_mid_y, -10]) cylinder(d = 5.5, h = 30);
-        vent_slots(40, 150, hy1 - 80, 5);
+        vent_slots(40, 150, hy1 - 70, 4);
     }
 }
 // Head corner post with two slots for the panels. Stands on z = 0; the outside faces are
@@ -539,7 +555,7 @@ module skirt() {
 }
 module lid() {
     translate([0, 0, skirt_top]) {
-        color("#2f3540") { lid_front_R(); lid_rear_R(); mirror([1, 0, 0]) lid_rear_R(); }
+        color("#2f3540") { lid_front_R(); both() { lid_mid_R(); lid_rear_R(); } }
         color("#4b5563") mirror([1, 0, 0]) lid_front_R();   // battery hatch
     }
 }
@@ -547,25 +563,27 @@ module body_row(r) {
     z = body_z0 + r * body_row_h + gap / 2;
     top = r == body_rows - 1;
     xl = -body_w / 2 + post;
-    if (top) color(pal[6]) wall_at([xl, body_y0, z], 0) body_front_speaker();
-    else {
-        color(pal[(r * 3) % 8]) wall_at([xl, body_y0, z], 0) body_half_L();
-        color(pal[(r * 3 + 4) % 8]) wall_at([xl + body_half_w, body_y0, z], 0) body_half_R();
+    yb = body_y0 + body_d;
+    if (top) {
+        color(pal[5]) wall_at([xl, body_y0, z], 0) body_chest_side();
+        color(pal[6]) wall_at([xl + body_tile_w / 2, body_y0, z], 0) body_chest();
+        color(pal[5]) wall_at([xl + body_tile_w / 2 + chest_w, body_y0, z], 0) body_chest_side();
+    } else for (c = [0 : 2])
+        color(pal[(r * 3 + c * 5) % 8]) wall_at([xl + c * body_tile_w, body_y0, z], 0) body_tile();
+    for (c = [0 : 2]) color(pal[(r * 3 + c * 5 + 2) % 8]) wall_at([-xl - c * body_tile_w, yb, z], 180)
+        if (!top) body_tile(); else if (c == 1) body_back_estop(); else body_tile_top();
+    for (c = [0 : 1]) {
+        color(pal[(r * 5 + c * 3 + 1) % 8]) wall_at([body_w / 2, body_y0 + post + c * body_side_w, z], 90)
+            if (top) body_side_top(); else body_side();
+        color(pal[(r * 5 + c * 3 + 4) % 8]) wall_at([-body_w / 2, yb - post - c * body_side_w, z], 270)
+            if (top) body_side_top(); else body_side();
     }
-    color(pal[(r * 3 + 5) % 8]) wall_at([-xl, body_y0 + body_d, z], 180)
-        if (top) body_back_estop(); else body_half_L();
-    color(pal[(r * 3 + 1) % 8]) wall_at([-xl - body_half_w, body_y0 + body_d, z], 180)
-        if (top) body_half_R_top(); else body_half_R();
-    color(pal[(r * 3 + 2) % 8]) wall_at([body_w / 2, body_y0 + post, z], 90)
-        if (top) body_side_top(); else body_side();
-    color(pal[(r * 3 + 7) % 8]) wall_at([-body_w / 2, body_y0 + body_d - post, z], 270)
-        if (top) body_side_top(); else body_side();
-    color("white") four_posts(body_w / 2, body_y0, body_y0 + body_d, z) body_post();
+    color("white") four_posts(body_w / 2, body_y0, yb, z) body_post();
 }
 module body_clips(rs) {
     for (r = rs) for (s = [-1, 1])
         translate([s * (mast_x + bar / 2), mast_mid_y, body_z0 + r * body_row_h - gap / 2 - flange_t - 0.1])
-            rotate([0, 0, s * -90]) mast_clip();
+            rotate([0, 0, s * -90]) mast_arm();
 }
 module head_clips() {
     for (s = [-1, 1]) {
@@ -587,7 +605,7 @@ module jetson_plate_placed() {
     translate([-jp_w / 2, f_y + bar + head_plate_t, head_floor_z + head_post_len / 2 - jp_h / 2]) rotate([90, 0, 0]) jetson_plate();
 }
 module head_top() { translate([0, 0, head_top_z]) both() head_top_R(); }
-module lidar_stand_placed() { translate([0, 120, ft + deck_t]) lidar_stand(); }
+module lidar_stand_placed() { translate([0, lidar_y, ft + deck_t]) lidar_stand(); }
 module speaker_cup_placed() {
     translate([0, body_y0 + skin + spk_h + 2, body_z0 + (body_rows - 0.5) * body_row_h]) rotate([90, 0, 0]) speaker_cup();
 }
@@ -645,18 +663,21 @@ else if (part == "fender") translate([0, 0, fender_out]) fender();
 else if (part == "skirt_bracket") rotate([0, 90, 0]) skirt_bracket();
 else if (part == "lid_front_R") rotate([180, 0, 0]) lid_front_R();
 else if (part == "lid_front_L") rotate([180, 0, 0]) mirror([1, 0, 0]) lid_front_R();
+else if (part == "lid_mid_R") rotate([180, 0, 0]) lid_mid_R();
+else if (part == "lid_mid_L") rotate([180, 0, 0]) mirror([1, 0, 0]) lid_mid_R();
 else if (part == "lid_rear_R") rotate([180, 0, 0]) lid_rear_R();
 else if (part == "lid_rear_L") rotate([180, 0, 0]) mirror([1, 0, 0]) lid_rear_R();
 else if (part == "lidar_stand") rotate([180, 0, 0]) lidar_stand();
-else if (part == "body_half_L") body_half_L();
-else if (part == "body_half_R") body_half_R();
-else if (part == "body_half_R_top") body_half_R_top();
-else if (part == "body_front_speaker") body_front_speaker();
+else if (part == "body_tile") body_tile();
+else if (part == "body_tile_top") body_tile_top();
+else if (part == "body_chest") body_chest();
+else if (part == "body_chest_side") body_chest_side();
 else if (part == "body_back_estop") body_back_estop();
 else if (part == "body_side") body_side();
 else if (part == "body_side_top") body_side_top();
 else if (part == "body_post") rotate([-90, 0, 0]) body_post();
 else if (part == "mast_clip") rotate([0, 90, 0]) mast_clip();
+else if (part == "mast_arm") rotate([0, 90, 0]) mast_arm();
 else if (part == "speaker_cup") speaker_cup();
 else if (part == "head_floor_front_R") head_floor_front_R();
 else if (part == "head_floor_front_L") mirror([1, 0, 0]) head_floor_front_R();

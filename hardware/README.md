@@ -15,9 +15,10 @@ built**. Print `stl/test_pair.stl` and `stl/test_post.stl` first.
 
 ## The shell
 
-- **Skirt** around the base: tiles, corner posts, a wheel cover each side, and a lid in four
+- **Skirt** around the base: tiles, corner posts, a wheel cover each side, and a lid in six
   pieces. The front-left lid piece is the battery hatch.
-- **Slim body** around the two masts: four rows of tiles and corner posts.
+- **Body**, 360 x 260 mm, around the two masts: four rows of tiles, three across the front
+  and back and two along each side, with corner posts. Printed arms tie it to the masts.
 - **Head**: printed floor, top, posts and face; clear 3 mm polycarbonate sides and back so
   the Jetson and the lights can be seen. The floor and top have air slots.
 
@@ -36,7 +37,7 @@ re-exported after the real part is measured. The manual (section 3) lists them.
 | `tof_win` | `skirt_front_1` to `skirt_front_4` |
 | `switch_hole` | `skirt_rear_switch` |
 | `estop_hole` | `body_back_estop` |
-| `spk_d`, `spk_h` | `body_front_speaker`, `speaker_cup` |
+| `spk_d`, `spk_h` | `body_chest`, `speaker_cup` |
 | `scr_open`, `scr_body`, `scr_t`, `cam_lens_d`, `cam_holes` | `face_centre`, `screen_clamp` |
 | `jetson_holes` | `jetson_plate` |
 | `lidar_holes` | `lidar_stand` |
@@ -61,4 +62,4 @@ for the distance sensors, bumper switches, and the soft edge around the skirt.
 ## Print settings
 
 Print each file as exported, no supports. 0.2 mm layers, 3 walls, 15% infill. PLA works;
-PETG is tougher for the skirt. About 6 kg of filament for all 99 pieces.
+PETG is tougher for the skirt. About 7 kg of filament for all 118 pieces. Finished robot: about 13 kg.
