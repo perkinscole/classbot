@@ -32,28 +32,76 @@ class FaceParams:
     """-1 is far left, 1 is far right, as seen on the screen."""
     gaze_y: float = 0.0
     """-1 is up, 1 is down."""
+    lower_lid: float = 0.0
+    """How far the lower lid pushes up, 0 to 1. Makes the eyes smile."""
+    cheek: float = 0.0
+    """Blush on the cheeks, 0 to 1."""
+    sparkle: float = 1.0
+    """Size of the highlights in the eyes."""
+    tilt: float = 0.0
+    """Head tilt, -1 to 1. Positive leans to the right of the screen."""
+    stretch: float = 0.0
+    """Squash (negative) and stretch (positive) of the eyes. Set by the animator while moving."""
+    bob: float = 0.0
+    """The whole face a little up (negative) or down. Set by the animator: breathing."""
 
 
 EXPRESSIONS: dict[str, FaceParams] = {
-    "idle": FaceParams(mouth_curve=0.25),
-    "listening": FaceParams(eye_open=1.0, eye_scale=1.05, brow_raise=0.35, mouth_curve=0.15),
-    "thinking": FaceParams(
-        eye_open=0.75, brow_raise=0.2, brow_skew=0.5, mouth_width=0.7, gaze_x=-0.6, gaze_y=-0.7
+    "idle": FaceParams(mouth_curve=0.3, cheek=0.3),
+    "listening": FaceParams(
+        eye_open=1.0,
+        eye_scale=1.08,
+        pupil_scale=1.2,
+        brow_raise=0.4,
+        mouth_curve=0.2,
+        sparkle=1.3,
+        tilt=0.35,
     ),
-    "talking": FaceParams(mouth_curve=0.2, mouth_open=0.15),
-    "happy": FaceParams(eye_open=0.7, brow_raise=0.4, mouth_curve=1.0, mouth_open=0.3),
-    "confused": FaceParams(eye_open=0.85, brow_skew=1.0, mouth_curve=-0.3, mouth_width=0.6),
-    "sleepy": FaceParams(eye_open=0.3, brow_raise=-0.5, mouth_width=0.8, gaze_y=0.4),
+    "thinking": FaceParams(
+        eye_open=0.75,
+        brow_raise=0.2,
+        brow_skew=0.5,
+        mouth_width=0.7,
+        gaze_x=-0.6,
+        gaze_y=-0.7,
+        lower_lid=0.1,
+        tilt=-0.4,
+    ),
+    "talking": FaceParams(mouth_curve=0.25, mouth_open=0.15, cheek=0.25),
+    "happy": FaceParams(
+        eye_open=0.9,
+        pupil_scale=1.1,
+        brow_raise=0.45,
+        mouth_curve=1.0,
+        mouth_open=0.35,
+        lower_lid=0.55,
+        cheek=1.0,
+        sparkle=1.4,
+    ),
+    "confused": FaceParams(
+        eye_open=0.85,
+        pupil_scale=0.9,
+        brow_skew=1.0,
+        mouth_curve=-0.3,
+        mouth_width=0.6,
+        tilt=0.8,
+    ),
+    "sleepy": FaceParams(
+        eye_open=0.3, brow_raise=-0.5, mouth_width=0.8, gaze_y=0.4, sparkle=0.6, tilt=-0.2
+    ),
     "alarmed": FaceParams(
         eye_open=1.0,
         eye_scale=1.2,
-        pupil_scale=0.6,
+        pupil_scale=0.55,
         brow_raise=1.0,
         mouth_curve=-0.2,
         mouth_open=0.7,
         mouth_width=0.55,
     ),
 }
+
+# Set by the animator every frame, not by an expression.
+_DERIVED = ("stretch", "bob")
 
 
 def blend(current: FaceParams, target: FaceParams, amount: float) -> FaceParams:
@@ -69,14 +117,38 @@ def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
 
+def spring(
+    x: float, v: float, target: float, rate: float, damping: float, dt: float
+) -> tuple[float, float]:
+    """Move a value and its speed `dt` seconds along a damped spring toward `target`.
+
+    This is the exact solution, so the result does not depend on the frame rate. With
+    `damping` below 1 the value overshoots a little and settles, which reads as weight.
+    """
+    a = x - target
+    if damping >= 1.0:
+        e = math.exp(-rate * dt)
+        b = v + rate * a
+        return target + (a + b * dt) * e, (b - rate * (a + b * dt)) * e
+    k = damping * rate
+    wd = rate * math.sqrt(1.0 - damping * damping)
+    b = (v + k * a) / wd
+    e = math.exp(-k * dt)
+    c, s = math.cos(wd * dt), math.sin(wd * dt)
+    return target + e * (a * c + b * s), e * ((b * wd - k * a) * c - (a * wd + k * b) * s)
+
+
 class FaceAnimator:
-    """Eases toward the current expression and adds blinks, glances, gaze and mouth movement."""
+    """Springs toward the current expression and adds blinks, glances, gaze, mouth movement,
+    breathing, and squash and stretch."""
 
     def __init__(self, config: FaceConfig, rng: random.Random | None = None) -> None:
         self._config = config
         self._rng = rng or random.Random()
         self.expression = "idle"
         self._current = EXPRESSIONS["idle"]
+        self._speed = dict.fromkeys((f.name for f in fields(FaceParams)), 0.0)
+        self._time = 0.0
         self._blink_in = self._next_blink()
         self._blink_elapsed: float | None = None
         self._glance_in = self._next_glance()
@@ -106,8 +178,23 @@ class FaceAnimator:
         """Advance the animation by `dt` seconds."""
         if dt <= 0:
             return
-        amount = 1.0 - math.exp(-self._config.ease_rate_per_s * dt)
-        self._current = blend(self._current, EXPRESSIONS[self.expression], amount)
+        config = self._config
+        self._time += dt
+        amount = 1.0 - math.exp(-config.ease_rate_per_s * dt)
+        target = EXPRESSIONS[self.expression]
+        values = {}
+        for f in fields(FaceParams):
+            if f.name in _DERIVED:
+                continue
+            values[f.name], self._speed[f.name] = spring(
+                getattr(self._current, f.name),
+                self._speed[f.name],
+                getattr(target, f.name),
+                config.ease_rate_per_s,
+                config.ease_damping,
+                dt,
+            )
+        self._current = FaceParams(**values)
         self._mouth += (self._mouth_target - self._mouth) * amount
         self._update_blink(dt)
         self._update_glance(dt, amount)
@@ -115,8 +202,15 @@ class FaceAnimator:
     def frame(self) -> FaceParams:
         """The parameters to draw right now."""
         current = self._current
+        config = self._config
+        # Eyes stretch tall while they pop open or grow, and squash flat in a blink.
+        moving = self._speed["eye_open"] + 2.0 * self._speed["eye_scale"]
+        stretch = config.stretch_gain * (moving - self.blink_closure)
+        breath = math.sin(2.0 * math.pi * self._time / config.breath_period_s)
         return replace(
             current,
+            stretch=_clamp(stretch, -0.2, 0.2),
+            bob=config.breath_amount * breath,
             eye_open=current.eye_open * (1.0 - self.blink_closure),
             mouth_open=_clamp(current.mouth_open + self._mouth, 0.0, 1.0),
             gaze_x=_clamp(current.gaze_x + self._glance[0], -1.0, 1.0),

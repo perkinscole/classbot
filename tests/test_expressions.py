@@ -1,4 +1,5 @@
 import random
+from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
@@ -6,7 +7,7 @@ import pytest
 
 from classbot.config import load_config
 from classbot.events import ExpressionName
-from classbot.face.expressions import EXPRESSIONS, FaceAnimator, FaceParams, blend
+from classbot.face.expressions import EXPRESSIONS, FaceAnimator, FaceParams, blend, spring
 
 CONFIG = load_config("sim", Path(__file__).resolve().parents[1] / "config", {}).face
 FRAME = 1.0 / CONFIG.fps
@@ -119,3 +120,56 @@ def test_speech_loudness_opens_the_mouth_and_silence_closes_it():
     anim.set_mouth_level(0.0)
     run(anim, 1.0)
     assert anim.frame().mouth_open == pytest.approx(quiet, abs=0.01)
+
+
+def test_a_new_expression_overshoots_a_little_then_settles():
+    anim = animator()
+    anim.set_expression("alarmed")
+    target = EXPRESSIONS["alarmed"].eye_scale
+    scales = [f.eye_scale for f in run(anim, 1.5)]
+    assert target < max(scales) < target + 0.1  # follow-through past the target
+    assert scales[-1] == pytest.approx(target, abs=0.001)
+
+
+def test_damping_of_one_never_overshoots():
+    anim = FaceAnimator(replace(CONFIG, ease_damping=1.0), random.Random(1))
+    anim.set_expression("alarmed")
+    target = EXPRESSIONS["alarmed"].eye_scale
+    scales = [f.eye_scale for f in run(anim, 1.5)]
+    assert max(scales) <= target + 1e-9
+    assert scales[-1] == pytest.approx(target, abs=0.001)
+
+
+def test_spring_steps_add_up_whatever_their_size():
+    one = spring(0.0, 0.0, 1.0, 10.0, 0.55, 0.3)
+    x, v = 0.0, 0.0
+    for _ in range(30):
+        x, v = spring(x, v, 1.0, 10.0, 0.55, 0.01)
+    assert (x, v) == pytest.approx(one, abs=1e-9)
+
+
+def test_eyes_stretch_while_changing_and_rest_when_still():
+    anim = animator()
+    assert anim.frame().stretch == 0.0
+    anim.set_expression("alarmed")
+    stretches = [f.stretch for f in run(anim, 0.3)]
+    assert max(stretches) > 0.02  # the eyes stretch tall as they pop open
+    assert all(-0.2 <= s <= 0.2 for s in stretches)
+    anim.set_expression("listening")  # an expression with no idle glances or early blink
+    assert abs(run(anim, 1.5)[-1].stretch) < 0.001
+
+
+def test_eyes_squash_during_a_blink():
+    anim = animator()
+    frames = run(anim, CONFIG.blink_max_s + 1.0, dt=0.01)
+    shut = min(frames, key=lambda f: f.eye_open)
+    assert shut.stretch < -0.05
+
+
+def test_face_breathes_slowly_within_its_range():
+    anim = animator()
+    bobs = [f.bob for f in run(anim, 2 * CONFIG.breath_period_s)]
+    assert max(bobs) == pytest.approx(CONFIG.breath_amount, abs=0.01)
+    assert min(bobs) == pytest.approx(-CONFIG.breath_amount, abs=0.01)
+    still = FaceAnimator(replace(CONFIG, breath_amount=0.0), random.Random(1))
+    assert all(f.bob == 0.0 for f in run(still, CONFIG.breath_period_s))

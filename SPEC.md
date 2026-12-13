@@ -186,6 +186,7 @@ Each device module has an interface and two implementations, picked by config:
 
 - F1. Full-screen 800x480, 30 frames per second, drawn with Pygame.
 - F2. Eyes and mouth are drawn procedurally. Each expression is a set of target parameters, and the face eases between them.
+- F7. The face is drawn and moved like a hand-animated cartoon character: large eyes with irises, highlights and lids, brows, cheeks and a mouth with a tongue; changes overshoot slightly and settle, the eyes squash and stretch as they move, and the whole face rises and falls slowly as if breathing. The amounts are set in `[face]`. The face is drawn at a multiple of the screen size and shrunk for smooth edges (`supersample`); TODO: measure on robot that this still holds 30 frames per second, and lower it to 1 if not. The style is original: it must not copy an existing character.
 - F3. The mouth moves while speaking, driven by the loudness of the audio being played.
 - F4. Blinks and small eye movements at random intervals when idle.
 - F5. Eyes look toward the tracked person when one is present.

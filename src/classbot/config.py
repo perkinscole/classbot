@@ -139,6 +139,12 @@ class FaceConfig:
     height: int
     fps: int
     ease_rate_per_s: float
+    ease_damping: float
+    stretch_gain: float
+    breath_period_s: float
+    breath_amount: float
+    tilt_max_deg: float
+    supersample: int
     blink_min_s: float
     blink_max_s: float
     blink_duration_s: float

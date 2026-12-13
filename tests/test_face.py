@@ -152,3 +152,36 @@ def test_pygame_display_draws_every_expression(size):
         assert display.poll() == []
     finally:
         display.close()
+
+
+@pytest.mark.parametrize("supersample", [1, 2])
+def test_pygame_display_draws_closed_eyes_and_out_of_range_values(supersample):
+    display = PygameDisplay(replace(CONFIG, supersample=supersample))
+    try:
+        idle = EXPRESSIONS["idle"]
+        # Shut eyes still show as a lid line where the eye is.
+        display.draw(replace(idle, eye_open=0.0), None)
+        left_eye = (round(CONFIG.width * 0.3), round(CONFIG.height * 0.42))
+        row = [display._screen.get_at((left_eye[0], y))[:3] for y in range(150, 260)]
+        assert any(pixel != BACKGROUND for pixel in row)
+        # Springs overshoot, so values a little outside their range must still draw.
+        wild = replace(
+            idle,
+            eye_open=1.3,
+            eye_scale=1.4,
+            pupil_scale=-0.2,
+            mouth_open=1.5,
+            mouth_width=0.0,
+            lower_lid=1.4,
+            cheek=2.0,
+            sparkle=-1.0,
+            tilt=3.0,
+            stretch=0.9,
+            bob=-4.0,
+            gaze_x=2.0,
+            gaze_y=-2.0,
+        )
+        display.draw(wild, None)
+        display.draw(replace(idle, eye_open=-0.5, lower_lid=1.0), None)
+    finally:
+        display.close()
