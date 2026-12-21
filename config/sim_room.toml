@@ -27,8 +27,8 @@ left_outer = { left_m = 0.150, turned_deg = 15.0, high = false }
 left = { left_m = 0.050, turned_deg = 0.0, high = false }
 right = { left_m = -0.050, turned_deg = 0.0, high = false }
 right_outer = { left_m = -0.150, turned_deg = -15.0, high = false }
-left_table = { left_m = 0.100, turned_deg = 8.0, high = true }
-right_table = { left_m = -0.100, turned_deg = -8.0, high = true }
+left_table = { left_m = 0.106, turned_deg = 0.0, high = true }
+right_table = { left_m = -0.106, turned_deg = 0.0, high = true }
 
 # Desks and shelves: middle x, middle y, size x, size y. A desk stands on legs, leg_m thick.
 [[box]]
