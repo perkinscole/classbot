@@ -3,9 +3,32 @@
 Software for a one-meter-tall classroom robot on a Jetson Orin Nano. It runs fully offline.
 `SPEC.md` is the source of truth for what it does and in what order it gets built.
 
-Status: milestone 4 (personality), laptop half. `classbot run --profile sim` opens the face,
-turns on the webcam, and can hold a spoken conversation: persona, jokes from the joke book, an
-output filter, and a few actions the model can ask for. Driving comes once the robot is built.
+Status: milestones 5 (drive) and 6 (wander), laptop half. `classbot run --profile sim` opens the
+face, turns on the webcam, and can hold a spoken conversation: persona, jokes from the joke book,
+an output filter, and a few actions the model can ask for. Driving, the safety rules and roaming
+work in a simulated classroom. None of the driving code has run on the robot yet.
+
+## Watch it drive
+
+```
+classbot teleop --profile sim            # drive it yourself on a map of a pretend classroom
+classbot teleop --profile sim --wander   # let go of the keys and it roams by itself
+```
+
+Arrow keys or a gamepad drive while held. `X` or `Space` is the emergency stop and `C` clears it.
+The room is described in `config/sim_room.toml`.
+
+Before it can drive for real:
+
+- Calibrate `encoder_counts_per_rev` and check `track_width_m`. The 3D model has the drive wheels
+  0.482 m apart and the config says 0.410 m. TODO: measure on robot.
+- Write a driver for the range sensors. Until then the robot only moves with a person driving.
+- Turn the two outer range sensors 15 degrees outward. In simulation, sensors that all face
+  straight ahead let the robot brush walls and people as it turned. Nothing looks sideways or
+  backward, so contact on those sides is still possible.
+- "Stop" is only heard when the microphone is open (SPEC H1): in a conversation, or as
+  "robot, stop" from someone close and facing the robot. Keep the red button within reach.
+- Not built yet: the calibration command (D6), and turning to face the person who is talking.
 
 ## Quick start on a Mac
 
