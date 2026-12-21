@@ -3,7 +3,7 @@
 The microphone is open in only two situations, and never while the robot is speaking (H1, H4):
 
 - in a conversation (the state is ATTEND): whatever is said becomes a `Transcript`
-- waiting for the wake word (the state is IDLE and a person is close and facing the robot):
+- waiting for the wake word (the robot is at rest and a person is close and facing it):
   what is said is checked for the wake word and thrown away if it is not there
 
 Sound is held in memory for the one utterance being transcribed and then dropped (H5).
@@ -42,6 +42,7 @@ __all__ = ["Hearing"]
 log = logging.getLogger(__name__)
 
 IDLE, ATTEND, CONVERSE = "IDLE", "ATTEND", "CONVERSE"
+AT_REST = (IDLE, "WANDER", "LOW_BATTERY")  # states in which the wake word starts a conversation
 CONVERSATION, WAKE = "conversation", "wake"
 
 
@@ -53,8 +54,10 @@ class Hearing:
         root: Path,
         microphone_factory: Callable[[], Microphone] | None = None,
         transcriber: Transcriber | None = None,
+        stop_word: str = "",
     ) -> None:
         self._bus = bus
+        self._stop_word = stop_word.lower()
         self._config = config
         self._open = microphone_factory or (lambda: open_microphone(config, root))
         self._transcriber = transcriber if transcriber is not None else WhisperTranscriber(config)
@@ -126,8 +129,11 @@ class Hearing:
         if rest is None:
             return
         self._bus.publish(WakeHeard(asyncio.get_running_loop().time()))
-        if len(rest.split()) >= self._config.wake_min_question_words:
-            # The question came in the same breath: "Robot, how far is the moon?"
+        words = rest.split()
+        stop = self._stop_word in (word.strip(".,!?").lower() for word in words)
+        if stop or len(words) >= self._config.wake_min_question_words:
+            # The question came in the same breath: "Robot, how far is the moon?" So did
+            # "Robot, stop!", which must reach `safety` however short it is (S6).
             self._expect(CONVERSE)
             self._bus.publish(Transcript(rest, confidence))
         else:
@@ -157,7 +163,7 @@ class Hearing:
             return None
         if self._state == ATTEND:
             return CONVERSATION
-        if self._state == IDLE and self._word_wake is not None and self._close_people:
+        if self._state in AT_REST and self._word_wake is not None and self._close_people:
             return WAKE
         return None
 
