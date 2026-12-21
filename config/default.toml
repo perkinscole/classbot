@@ -12,6 +12,14 @@ encoder_counts_per_rev = 0        # TODO: measure on robot (set during calibrati
 driver = "sim"                    # "sim" or "roboclaw"
 port = "/dev/ttyACM0"             # TODO: measure on robot (confirm the serial port)
 address = 128
+baud = 115200                     # ignored by the RoboClaw over USB, but the library needs one
+serial_timeout_s = 0.5            # the RoboClaw stops the motors itself after this much silence, S3
+                                  # TODO: measure on robot (that its firmware does this over USB)
+retry_s = 2.0                     # wait this long before trying a lost controller again
+odometry_hz = 20
+battery_hz = 1
+invert_left = false               # TODO: measure on robot (which way each motor turns)
+invert_right = false
 
 [safety]
 # These protect children standing next to the robot. Do not raise them. SPEC 5.2.
@@ -22,6 +30,30 @@ heartbeat_timeout_ms = 300
 obstacle_stop_m = 0.35
 battery_low_v = 10.5
 battery_critical_v = 9.9
+battery_hysteresis_v = 0.3        # a low battery must climb this far above the limit to be ok again
+tick_ms = 20                      # how often the limits are applied
+stop_word = "stop"                # hearing this word anywhere in a sentence stops the robot, S6
+stop_key = "x"                    # emergency stop in the face or teleop window
+clear_key = "c"                   # a person presses this to let it move again
+
+[range]
+# The real sensors have no driver yet (SPEC section 12 item 1). With "none" the robot never
+# moves by itself (S5).
+driver = "none"                   # "none" or "sim"
+period_ms = 50
+stale_ms = 200                    # readings older than this count as no sensor
+
+[sim]
+room_file = "config/sim_room.toml"
+battery_v = 11.8
+motor_lag_s = 0.05                # how slowly the simulated motors follow a command
+
+[teleop]
+period_ms = 50
+release_s = 1.5                   # keep sending "slow down" this long after the keys are let go
+linear_mps = 0.25
+angular_rps = 0.8
+stick_deadzone = 0.15
 
 [vision]
 driver = "webcam"                 # "webcam", "csi", "images"
@@ -119,4 +151,14 @@ status_key = "tab"                # shows or hides the status strip
 quit_key = "escape"
 
 [behavior]
-wander_enabled = false
+wander_enabled = false            # off by default
+wander_after_s = 5.0              # idle this long before it starts to roam
+wander_period_ms = 50
+wander_speed_mps = 0.20
+wander_turn_rps = 0.6
+wander_slow_m = 1.2               # starts to slow down when something is this close
+wander_turn_m = 0.6               # stops and turns away when something is this close
+wander_clear_m = 1.0              # keeps turning until this much room is ahead
+wander_turn_min_s = 0.8           # and for a random time in this range, so that it does not
+wander_turn_max_s = 3.0           # repeat one path
+wander_person_m = 1.5             # stands still while someone facing it is this close

@@ -3,6 +3,9 @@
 [drive]
 driver = "roboclaw"
 
+[range]
+driver = "none"                   # until the real sensors have a driver
+
 [vision]
 driver = "csi"
 

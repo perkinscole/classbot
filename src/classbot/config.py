@@ -44,6 +44,13 @@ class RobotConfig:
 class DriveConfig:
     port: str
     address: int
+    baud: int
+    serial_timeout_s: float
+    retry_s: float
+    odometry_hz: float
+    battery_hz: float
+    invert_left: bool
+    invert_right: bool
     driver: str = _choice("sim", "roboclaw")
 
 
@@ -56,6 +63,34 @@ class SafetyConfig:
     obstacle_stop_m: float
     battery_low_v: float
     battery_critical_v: float
+    battery_hysteresis_v: float
+    tick_ms: int
+    stop_word: str
+    stop_key: str
+    clear_key: str
+
+
+@dataclass(frozen=True)
+class RangeConfig:
+    period_ms: int
+    stale_ms: int
+    driver: str = _choice("none", "sim")
+
+
+@dataclass(frozen=True)
+class SimConfig:
+    room_file: str
+    battery_v: float
+    motor_lag_s: float
+
+
+@dataclass(frozen=True)
+class TeleopConfig:
+    period_ms: int
+    release_s: float
+    linear_mps: float
+    angular_rps: float
+    stick_deadzone: float
 
 
 @dataclass(frozen=True)
@@ -159,6 +194,16 @@ class FaceConfig:
 @dataclass(frozen=True)
 class BehaviorConfig:
     wander_enabled: bool
+    wander_after_s: float
+    wander_period_ms: int
+    wander_speed_mps: float
+    wander_turn_rps: float
+    wander_slow_m: float
+    wander_turn_m: float
+    wander_clear_m: float
+    wander_turn_min_s: float
+    wander_turn_max_s: float
+    wander_person_m: float
 
 
 @dataclass(frozen=True)
@@ -169,6 +214,9 @@ class Config:
     robot: RobotConfig
     drive: DriveConfig
     safety: SafetyConfig
+    range: RangeConfig
+    sim: SimConfig
+    teleop: TeleopConfig
     vision: VisionConfig
     hearing: HearingConfig
     brain: BrainConfig

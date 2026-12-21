@@ -1,0 +1,52 @@
+# The pretend classroom for `--profile sim`. Meters. x runs along the front wall, y runs
+# toward the back of the room. Headings are in degrees, counterclockwise from x.
+
+size = [8.0, 6.0]
+start = [1.5, 1.2, 0.0]            # x, y, heading of the point between the drive wheels
+
+# The robot's outline, from the 3D model. Distances from the point between the drive wheels.
+[robot]
+front_m = 0.227
+rear_m = 0.230
+half_width_m = 0.268
+
+# Four time-of-flight sensors across the front of the skirt. The outer two are turned out by
+# 15 degrees: facing straight ahead they miss the corners of the robot, which is wider than they
+# reach, and it brushed walls when it turned.
+# TODO: measure on robot (positions, view angle and range).
+[sensors]
+view_deg = 25.0
+max_m = 4.0
+[sensors.mounts]                   # meters to the left of the middle, degrees turned to the left
+left_outer = [0.150, 15.0]
+left = [0.050, 0.0]
+right = [-0.050, 0.0]
+right_outer = [-0.150, -15.0]
+
+# Desks and shelves: middle x, middle y, size x, size y.
+[[box]]
+name = "desk 1"
+at = [3.0, 2.6]
+size = [1.2, 0.6]
+[[box]]
+name = "desk 2"
+at = [5.4, 2.6]
+size = [1.2, 0.6]
+[[box]]
+name = "desk 3"
+at = [3.0, 4.4]
+size = [1.2, 0.6]
+[[box]]
+name = "desk 4"
+at = [5.4, 4.4]
+size = [1.2, 0.6]
+[[box]]
+name = "bookshelf"
+at = [7.8, 1.5]
+size = [0.4, 1.6]
+
+# People walk between these points and wait if the robot is in their way.
+[[person]]
+radius = 0.2
+speed_mps = 0.6
+path = [[1.2, 3.4], [6.8, 3.5], [6.8, 5.4], [1.2, 5.4]]

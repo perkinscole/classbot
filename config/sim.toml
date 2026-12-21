@@ -3,6 +3,9 @@
 [drive]
 driver = "sim"
 
+[range]
+driver = "sim"
+
 [vision]
 driver = "webcam"
 
