@@ -1,5 +1,6 @@
 """Roaming decisions, and long runs in the simulated classroom with the real safety rules."""
 
+import math
 import random
 from dataclasses import replace
 
@@ -92,3 +93,32 @@ def test_the_room_notices_contacts():
     for _ in range(200):
         world.advance(0.1, 0.3, 0.0)
     assert "bookshelf" in world.contacts
+
+
+def facing_a_desk():
+    world = replace(room(), people=[])
+    desk = next(box for box in world.boxes if box.name == "desk 1")
+    world.x, world.y, world.heading = desk.x, desk.y - 1.2, math.pi / 2
+    return world
+
+
+def test_only_sensors_at_tabletop_height_see_a_tabletop():
+    seen = facing_a_desk().ranges()
+    assert seen["left"] > 1.5 and seen["right"] > 1.5
+    assert seen["left_table"] == pytest.approx(1.2 - 0.3 - 0.227, abs=0.02)
+
+
+def test_the_body_hits_a_tabletop_that_the_base_fits_under():
+    world = facing_a_desk()
+    for _ in range(100):
+        world.advance(0.1, 0.2, 0.0)
+    assert world.contacts == ["desk 1"]
+
+
+def test_keeps_rolling_between_turns():
+    """On a straight run it must not creep or pause, however close the wall gets."""
+    w = wander()
+    speeds = [
+        w.step({"left": 3 - i * 0.01, "right": 3 - i * 0.01}, i * 0.05)[0] for i in range(240)
+    ]
+    assert min(speeds) > 0.05

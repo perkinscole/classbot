@@ -26,10 +26,12 @@ Before it can drive for real:
 - Turn the two outer range sensors 15 degrees outward. In simulation, sensors that all face
   straight ahead let the robot brush walls and people as it turned. Nothing looks sideways or
   backward, so contact on those sides is still possible.
-- Add range sensors at tabletop height. Sensors near the floor look under a desk, and in the 3D
-  simulation the robot drove on until its chest met the desk's edge. The pretend room here draws
-  desks as solid blocks, so these tests do not show that. Each sensor's distance must be
-  counted from the front of the base, because the chest sits about 15 cm behind it.
+- Add two range sensors at tabletop height. Sensors near the floor look under a desk, and the
+  robot drives on until its chest meets the desk's edge. The pretend room has them. Each
+  sensor's distance is counted from the front of the base, because the chest sits about 15 cm
+  behind it.
+- The robot turns on the spot instead of driving in curves. Nothing senses its sides, and in
+  the simulator curves sometimes brushed people and desks next to it. The lidar could change that.
 - "Stop" is only heard when the microphone is open (SPEC H1): in a conversation, or as
   "robot, stop" from someone close and facing the robot. Keep the red button within reach.
 - Not built yet: the calibration command (D6), and turning to face the person who is talking.
