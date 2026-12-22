@@ -1,7 +1,7 @@
 # Wiring
 
-A plan, not a record: nothing here has been built or tested on the robot. Range sensors, their number and
-their positions are still open (SPEC section 12).
+A plan, not a record: nothing here has been built or tested on the robot. The sensors are listed in SPEC
+section 12.1.
 
 ## Power
 
@@ -20,7 +20,8 @@ Wire colors are from Pololu. TODO: measure on robot: which way each motor turns 
 
 ![Cables from the Jetson](wiring-cables.svg)
 
-TODO: measure on robot: the serial port names of the motor controller and the lidar.
+The two lidars, the motor controller and the screen fill the four USB-A ports, so the light strip has its own
+5 V converter. TODO: measure on robot: the serial port names of the motor controller and both lidars.
 
 ## Sensors
 
@@ -40,6 +41,9 @@ TODO: measure on robot: the serial port names of the motor controller and the li
 | Power | Switch | Fuse F2, 5 A | 18 AWG red |
 | Power | Fuse F2 | Jetson plug, center | 18 AWG red |
 | Power | Battery − | Jetson plug, outside | 18 AWG black |
+| Power | Fuse F2 | 5 V converter, 12 V in + | 18 AWG red |
+| Power | Battery − | 5 V converter, 12 V in − | 18 AWG black |
+| Power | 5 V converter, USB socket | Light strip | its own USB plug |
 | Stop circuit | Fuse F2 | Stop button, one NC screw | 18 AWG red |
 | Stop circuit | Stop button, other NC screw | Relay 86 | 18 AWG red |
 | Stop circuit | Relay 85 | Battery − | 18 AWG black |
@@ -59,10 +63,10 @@ TODO: measure on robot: the serial port names of the motor controller and the li
 | Motors | Right encoder green | EN2 − | jumper |
 | Motors | Right encoder yellow | EN2 A | jumper |
 | Motors | Right encoder white | EN2 B | jumper |
-| Cables | Jetson USB-A 1 | Lidar | Its own USB cable, about 1.5 m |
+| Cables | Jetson USB-A 1 | Lower lidar | Its own USB cable, about 1.5 m |
 | Cables | Jetson USB-A 2 | Motor controller | USB cable, about 1.5 m |
 | Cables | Jetson USB-A 3 | Screen, TOUCH socket | USB cable |
-| Cables | Jetson USB-A 4 | Light strip | Its own USB plug |
+| Cables | Jetson USB-A 4 | Upper lidar | Its own USB cable, about 1 m |
 | Cables | Jetson USB-C | Speakerphone | Its own cable, without the USB-A adapter |
 | Cables | Jetson DisplayPort | Screen, HDMI socket | DisplayPort to HDMI adapter, then HDMI cable |
 | Cables | Jetson CAM0 | Camera | 22-pin to 15-pin ribbon, contacts face the board |
