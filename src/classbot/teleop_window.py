@@ -6,8 +6,10 @@ Pygame is imported inside the class so the rest of the app can be imported witho
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 
 from classbot.config import SafetyConfig, TeleopConfig
+from classbot.lidar import Mount
 from classbot.sim_world import SimWorld
 from classbot.teleop import Controls
 
@@ -16,11 +18,16 @@ HELP_HEIGHT = 56
 FLOOR, WALL, DESK = (238, 232, 220), (70, 74, 84), (176, 140, 100)
 ROBOT, TRIM, PERSON, TRAIL = (200, 56, 42), (38, 140, 132), (70, 110, 180), (205, 190, 165)
 TEXT = (235, 235, 235)
+LOWER, UPPER = (38, 140, 132), (150, 60, 160)  # what each lidar sees
 
 
 class PygamePanel:
     def __init__(
-        self, teleop: TeleopConfig, safety: SafetyConfig, world: SimWorld | None = None
+        self,
+        teleop: TeleopConfig,
+        safety: SafetyConfig,
+        world: SimWorld | None = None,
+        lidars: Iterable[Mount] = (),
     ) -> None:
         os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
         os.environ.setdefault("SDL_NO_SIGNAL_HANDLERS", "1")
@@ -30,6 +37,7 @@ class PygamePanel:
         self._teleop = teleop
         self._safety = safety
         self._world = world
+        self._lidars = tuple(lidars)
         pygame.display.init()
         pygame.font.init()
         pygame.joystick.init()
@@ -118,6 +126,9 @@ class PygamePanel:
             pg.draw.circle(
                 screen, PERSON, self._at(person.x, person.y), round(person.radius * SCALE)
             )
+        for lidar in self._lidars:
+            for x, y in world.echoes(lidar.ahead_m, lidar.high, lidar.view):
+                pg.draw.circle(screen, UPPER if lidar.high else LOWER, self._at(x, y), 2)
         corners = [self._at(*p) for p in world.outline()]
         pg.draw.polygon(screen, ROBOT, corners)
         pg.draw.line(screen, TRIM, corners[0], corners[1], 6)  # the front

@@ -21,7 +21,9 @@ from classbot.drive import Drive
 from classbot.events import ShutdownRequested
 from classbot.face import Face
 from classbot.hearing import Hearing
+from classbot.lidar import Lidar, mounts
 from classbot.ranging import open_range_sensor
+from classbot.roaming import CurveWander
 from classbot.safety import Safety
 from classbot.sim_world import SimWorld
 from classbot.teleop import Teleop
@@ -105,13 +107,18 @@ def _command(app: Callable[[Config, float | None], Awaitable[None]]):
 def _body(bus: Bus, config: Config) -> tuple[dict[str, Any], SimWorld | None]:
     """The modules that move the robot, and the pretend room they move in, if any."""
     world = None
-    if "sim" in (config.drive.driver, config.range.driver):
+    if "sim" in (config.drive.driver, config.range.driver, config.lidar.driver):
         world = SimWorld.load(config.root / config.sim.room_file)
     lines = load_canned_lines(config.root / config.brain.canned_lines_file)
+    curves = None
+    if config.lidar.driver != "none":
+        names = tuple(mounts(config.lidar))
+        curves = CurveWander(config.behavior, config.robot, names, config.lidar.stale_ms / 1000)
     modules = {
         "drive": Drive(bus, config, world),
         "safety": Safety(bus, config, open_range_sensor(config.range, world)),
-        "behavior": Behavior(bus, config.behavior, lines, config.teleop.release_s),
+        "lidar": Lidar(bus, config.lidar, world),
+        "behavior": Behavior(bus, config.behavior, lines, config.teleop.release_s, curves=curves),
     }
     return modules, world
 
@@ -136,7 +143,8 @@ async def _teleop(config: Config, duration: float | None) -> None:
 
     bus = Bus()
     modules, world = _body(bus, config)
-    panel = PygamePanel(config.teleop, config.safety, world)
+    lidars = mounts(config.lidar).values() if config.lidar.driver == "sim" else ()
+    panel = PygamePanel(config.teleop, config.safety, world, lidars)
     modules["teleop"] = Teleop(bus, config.teleop, panel)
     await _until_stopped(bus, config, modules, duration)
 
@@ -181,4 +189,4 @@ async def _until_stopped(
 
 def _slow(modules: dict[str, Any]) -> list[Any]:
     """Modules whose `close` waits for a worker thread, so it must not block the loop."""
-    return [modules[name] for name in ("drive", "vision") if name in modules]
+    return [modules[name] for name in ("drive", "lidar", "vision") if name in modules]

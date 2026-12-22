@@ -16,6 +16,7 @@ from classbot.events import (
     BatteryState,
     EStop,
     Expression,
+    LidarScan,
     ListenTimeout,
     MotionIntent,
     ObstacleState,
@@ -121,11 +122,13 @@ NEAR = {"left": 3.0, "right": 3.0}
 class Mover:
     """A behavior with a hand-turned clock and roaming switched on."""
 
-    def __init__(self, bus, **changes):
+    def __init__(self, bus, curves=None, **changes):
         self.now = 0.0
         self.config = replace(FULL.behavior, wander_enabled=True, **changes)
         lines = {"battery_low": ["Low."], "battery_critical": ["Empty."]}
-        self.behavior = Behavior(bus, self.config, lines, 1.5, clock=lambda: self.now)
+        self.behavior = Behavior(
+            bus, self.config, lines, 1.5, clock=lambda: self.now, curves=curves
+        )
         self.out = Recorder(bus, StateChanged, MotionIntent, Say)
         self.bus = bus
 
@@ -231,3 +234,46 @@ def test_s6_emergency_stop_ends_everything_until_cleared():
         assert m.behavior.state == IDLE
 
     moving(check)
+
+
+class FakeCurves:
+    def __init__(self):
+        self.is_ready = False
+        self.scans = 0
+
+    def on_scan(self, event):
+        self.scans += 1
+
+    def on_odometry(self, event, now):
+        pass
+
+    def ready(self, now):
+        return self.is_ready
+
+    def reset(self):
+        pass
+
+    def step(self, ahead_m):
+        return 0.1, 0.05
+
+
+def test_roams_in_curves_only_while_the_lidars_work():
+    async def check(m):
+        curves = m.behavior._curves
+        await m.tell(ObstacleState(NEAR, False), LidarScan("lower", 0.0, 0.0, ()))
+        assert curves.scans == 1
+        await m.after(6)
+        assert m.out.of(MotionIntent)[-1].angular_rps == 0.0  # straight
+        curves.is_ready = True
+        await m.after(0.05)
+        assert m.out.of(MotionIntent)[-1] == MotionIntent(0.1, 0.05, "wander")
+        curves.is_ready = False
+        await m.after(0.05)
+        assert m.out.of(MotionIntent)[-1].angular_rps == 0.0
+
+    async def main():
+        bus = Bus()
+        await check(Mover(bus, curves=FakeCurves()))
+        await bus.stop()
+
+    asyncio.run(main())

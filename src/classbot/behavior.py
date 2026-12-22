@@ -25,9 +25,11 @@ from classbot.events import (
     EStop,
     Event,
     Expression,
+    LidarScan,
     ListenTimeout,
     MotionIntent,
     ObstacleState,
+    Odometry,
     PersonLost,
     PersonSeen,
     ReplyFinished,
@@ -38,6 +40,7 @@ from classbot.events import (
     Transcript,
     WakeHeard,
 )
+from classbot.roaming import CurveWander
 from classbot.wander import Wander
 
 IDLE = "IDLE"
@@ -69,8 +72,10 @@ class Behavior:
         teleop_release_s: float = 0.0,
         rng: random.Random | None = None,
         clock: Callable[[], float] | None = None,
+        curves: CurveWander | None = None,
     ) -> None:
-        """Without a `config` it only holds conversations and never asks to move."""
+        """Without a `config` it only holds conversations and never asks to move. `curves` is
+        for a robot with lidars: it takes over from straight lines while they all work."""
         self._bus = bus
         self._config = config
         self._lines = lines or {}
@@ -78,6 +83,8 @@ class Behavior:
         self._rng = rng or random.Random()
         self._clock = clock or asyncio.get_running_loop().time
         self._wander = Wander(config, self._rng) if config else None
+        self._curves = curves
+        self._curving = False
         self.state = IDLE
         self._since = self._clock()  # when the state last changed
         self._driven_at = float("-inf")  # when a person last steered
@@ -93,6 +100,8 @@ class Behavior:
         spoken = (Say, SpeakingStarted, SpeakingFinished, ReplyFinished, ActionRequested)
         body = (BatteryState, EStop, MotionIntent, ObstacleState, PersonSeen, PersonLost)
         bus.subscribe(heard + spoken + body, self._on_event)
+        if curves is not None:
+            bus.subscribe((LidarScan, Odometry), self._on_surroundings)
 
     async def run(self) -> None:
         """Roam when there is nothing else to do, until cancelled."""
@@ -113,13 +122,24 @@ class Behavior:
             and (now - self._since >= self._config.wander_after_s)
         ):
             self._wander.reset()
+            self._curving = False
             self._enter(WANDER)
         elif self.state == WANDER and not self._nearest:
             self._enter(IDLE)  # the range sensors went quiet (S5)
         if self.state == WANDER:
             close = any(m <= self._config.wander_person_m for m in self._people.values())
-            linear, angular = (0.0, 0.0) if close else self._wander.step(self._nearest, now)
+            linear, angular = (0.0, 0.0) if close else self._roam(now)
             self._bus.publish(MotionIntent(linear, angular, "wander"))
+
+    def _roam(self, now: float) -> tuple[float, float]:
+        """Curves while every lidar works, otherwise straight lines and turns on the spot."""
+        curving = self._curves is not None and self._curves.ready(now)
+        if curving != self._curving:
+            self._curving = curving
+            (self._curves if curving else self._wander).reset()
+        if curving:
+            return self._curves.step(min(self._nearest.values()))
+        return self._wander.step(self._nearest, now)
 
     def _may_wander(self) -> bool:
         return bool(self._config and self._config.wander_enabled and self._nearest)
@@ -127,6 +147,12 @@ class Behavior:
     def _rest(self) -> str:
         """The state to go back to when nothing else is happening."""
         return IDLE if self._battery == "ok" else LOW_BATTERY
+
+    async def _on_surroundings(self, event: LidarScan | Odometry) -> None:
+        if isinstance(event, LidarScan):
+            self._curves.on_scan(event)
+        else:
+            self._curves.on_odometry(event, self._clock())
 
     async def _on_event(self, event: Event) -> None:
         if isinstance(event, (BatteryState, EStop, MotionIntent, ObstacleState)):

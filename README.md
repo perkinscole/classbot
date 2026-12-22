@@ -23,15 +23,16 @@ Before it can drive for real:
 - Calibrate `encoder_counts_per_rev` and check `track_width_m`. The 3D model has the drive wheels
   0.482 m apart and the config says 0.410 m. TODO: measure on robot.
 - Write a driver for the range sensors. Until then the robot only moves with a person driving.
-- Turn the two outer range sensors 15 degrees outward. In simulation, sensors that all face
-  straight ahead let the robot brush walls and people as it turned. Nothing looks sideways or
-  backward, so contact on those sides is still possible.
-- Add two range sensors at tabletop height. Sensors near the floor look under a desk, and the
-  robot drives on until its chest meets the desk's edge. The pretend room has them. Each
-  sensor's distance is counted from the front of the base, because the chest sits about 15 cm
-  behind it.
-- The robot turns on the spot instead of driving in curves. Nothing senses its sides, and in
-  the simulator curves sometimes brushed people and desks next to it. The lidar could change that.
+- Fit six range sensors: four low on the front, with the outer two turned 15 degrees outward, and
+  two at table height. Sensors near the floor look under a desk. Each sensor's distance is
+  counted from the front of the base, because the chest sits behind it.
+- Fit both lidars, one low and one level at table height, then set their ports, positions and view
+  angles in `[lidar]` and switch `driver` to "rplidar" in `config/robot.toml`. That driver has only
+  been tested against a pretend serial port.
+- With both lidars working it roams in curves. If either one drops out it goes back to straight
+  lines and turning on the spot. Nothing looks straight behind it, and nothing sees things whose
+  edge is between the lidars' heights, such as a chair seat, except by their legs. In the map
+  window the green dots are what the lower lidar sees and the purple ones the upper.
 - "Stop" is only heard when the microphone is open (SPEC H1): in a conversation, or as
   "robot, stop" from someone close and facing the robot. Keep the red button within reach.
 - Not built yet: the calibration command (D6), and turning to face the person who is talking.
