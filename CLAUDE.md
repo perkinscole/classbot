@@ -19,7 +19,8 @@ The repo starts empty. These are the commands the spec defines; create them in m
 pip install -e ".[sim,dev]"        # laptop setup
 classbot run --profile sim         # run the whole app with simulated hardware
 bash run_mac.sh                    # one-command laptop setup and run (downloads models first)
-classbot teleop --profile sim      # keyboard or gamepad driving
+classbot teleop --profile sim      # keyboard or gamepad driving, on a map of the simulated room
+classbot teleop --profile sim --wander   # the same, and it roams when nobody is driving
 classbot doctor                    # device, memory and network checks
 pytest                             # tests, sim only, no hardware
 ruff check . && ruff format .      # lint and format

@@ -7,11 +7,23 @@ wheel_diameter_m = 0.085
 track_width_m = 0.410
 encoder_counts_per_rev = 0        # TODO: measure on robot (set during calibration, D6).
                                   # Expect about 6533 for the 100:1, 64 CPR motors ordered.
+# The base's outline, counted from the point between the drive wheels. From the 3D model.
+front_m = 0.227                   # TODO: measure on robot
+rear_m = 0.230                    # TODO: measure on robot
+half_width_m = 0.268              # TODO: measure on robot
 
 [drive]
 driver = "sim"                    # "sim" or "roboclaw"
 port = "/dev/ttyACM0"             # TODO: measure on robot (confirm the serial port)
 address = 128
+baud = 115200                     # ignored by the RoboClaw over USB, but the library needs one
+serial_timeout_s = 0.5            # the RoboClaw stops the motors itself after this much silence, S3
+                                  # TODO: measure on robot (that its firmware does this over USB)
+retry_s = 2.0                     # wait this long before trying a lost controller again
+odometry_hz = 20
+battery_hz = 1
+invert_left = false               # TODO: measure on robot (which way each motor turns)
+invert_right = false
 
 [safety]
 # These protect children standing next to the robot. Do not raise them. SPEC 5.2.
@@ -22,6 +34,53 @@ heartbeat_timeout_ms = 300
 obstacle_stop_m = 0.35
 battery_low_v = 10.5
 battery_critical_v = 9.9
+battery_hysteresis_v = 0.3        # a low battery must climb this far above the limit to be ok again
+tick_ms = 20                      # how often the limits are applied
+stop_word = "stop"                # hearing this word anywhere in a sentence stops the robot, S6
+stop_key = "x"                    # emergency stop in the face or teleop window
+clear_key = "c"                   # a person presses this to let it move again
+
+[range]
+# The real sensors have no driver yet (SPEC section 12 item 1). With "none" the robot never
+# moves by itself (S5).
+driver = "none"                   # "none" or "sim"
+period_ms = 50
+stale_ms = 200                    # readings older than this count as no sensor
+
+[lidar]
+# Two RPLIDAR C1. They only help it plan where to roam. The range sensors above are what it
+# stops for. Unless both work, it roams in straight lines and turns on the spot.
+driver = "none"                   # "none", "sim" or "rplidar"
+# Both USB adapters look the same to the Jetson, so name each by the socket it is plugged into:
+# /dev/serial/by-path/...
+lower_port = ""                   # TODO: measure on robot
+upper_port = ""                   # TODO: measure on robot
+baud = 460800                     # RPLIDAR C1 datasheet
+turn_s = 0.1                      # one turn, at its typical 10 Hz
+scan_timeout_s = 1.0              # silent for this long means it is lost
+retry_s = 2.0                     # wait this long before trying a lost lidar again
+stale_ms = 500                    # older than this counts as no lidar
+min_m = 0.05                      # closer echoes are not real, RPLIDAR C1 datasheet
+# Where each sits: meters ahead of the point between the drive wheels, degrees its zero is
+# turned to the left, and how wide a view the body leaves open. TODO: measure on robot (all six)
+lower_ahead_m = 0.141
+lower_turned_deg = 0.0
+lower_view_deg = 224.0
+upper_ahead_m = 0.105
+upper_turned_deg = 0.0
+upper_view_deg = 200.0
+
+[sim]
+room_file = "config/sim_room.toml"
+battery_v = 11.8
+motor_lag_s = 0.05                # how slowly the simulated motors follow a command
+
+[teleop]
+period_ms = 50
+release_s = 1.5                   # keep sending "slow down" this long after the keys are let go
+linear_mps = 0.25
+angular_rps = 0.8
+stick_deadzone = 0.15
 
 [vision]
 driver = "webcam"                 # "webcam", "csi", "images"
@@ -119,4 +178,24 @@ status_key = "tab"                # shows or hides the status strip
 quit_key = "escape"
 
 [behavior]
-wander_enabled = false
+wander_enabled = false            # off by default
+wander_after_s = 5.0              # idle this long before it starts to roam
+wander_period_ms = 50
+wander_speed_mps = 0.20
+wander_turn_rps = 0.6
+wander_slow_m = 1.2               # starts to slow down when something is this close
+wander_turn_m = 0.6               # stops and turns away when something is this close
+wander_clear_m = 1.0              # keeps turning until this much room is ahead
+wander_turn_min_s = 0.8           # and for a random time in this range, so that it does not
+wander_turn_max_s = 3.0           # repeat one path
+wander_person_m = 1.5             # stands still while someone facing it is this close
+# With both lidars working it roams in curves instead.
+curve_margin_m = 0.10             # room to leave beside the robot on a curve
+curve_swing_margin_m = 0.05       # and at its corners when it turns on the spot
+curve_stop_m = 0.40               # a range sensor reading this close ends a curve. Keep it above
+                                  # obstacle_stop_m, so that it plans before safety has to stop it
+curve_turn_m = 0.45               # turns on the spot when no curve is open for this far
+curve_clear_m = 0.9               # and drives on when straight ahead is open for this far
+curve_memory_s = 20.0             # forgets things it has not seen again for this long
+curve_memory_m = 3.5              # remembers things up to this far away
+curve_whim_chance = 0.02          # how often, per decision, it starts to favor another side

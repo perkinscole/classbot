@@ -3,6 +3,12 @@
 [drive]
 driver = "roboclaw"
 
+[range]
+driver = "none"                   # until the real sensors have a driver
+
+[lidar]
+driver = "none"                   # "rplidar" once both ports are set in default.toml
+
 [vision]
 driver = "csi"
 

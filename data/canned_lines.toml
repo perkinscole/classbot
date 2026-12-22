@@ -13,3 +13,7 @@ deflection = [
     "I would rather not talk about that. Ask me something about science or space!",
     "Hmm, that is not one for me. Got a different question?",
 ]
+
+# Said when the battery runs low, and when it is too low to move at all (SPEC S7).
+battery_low = ["I am getting low on energy. Could someone plug me in, please?"]
+battery_critical = ["My battery is empty, so I have stopped moving. Please shut me down and charge me."]

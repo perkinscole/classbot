@@ -1,0 +1,69 @@
+# The pretend classroom for `--profile sim`. Meters. x runs along the front wall, y runs
+# toward the back of the room. Headings are in degrees, counterclockwise from x.
+
+size = [8.0, 6.0]
+start = [1.5, 1.2, 0.0]            # x, y, heading of the point between the drive wheels
+
+# The robot's outline, from the 3D model. Distances from the point between the drive wheels.
+[robot.base]
+front_m = 0.227
+rear_m = 0.230
+half_width_m = 0.268
+[robot.body]                       # what would meet a tabletop, with the upper lidar's shelf
+front_m = 0.141
+rear_m = 0.190
+half_width_m = 0.180
+
+# Four time-of-flight sensors across the front of the skirt, and two on the body at tabletop
+# height, because the low ones look under a desk and see only its legs. The outer ones are
+# turned out: facing straight ahead they miss the corners of the robot, which is wider than they
+# reach, and it brushed walls when it turned.
+# TODO: measure on robot (positions, view angle and range).
+[sensors]
+view_deg = 25.0
+max_m = 4.0
+[sensors.mounts]                   # left_m: meters to the left of the middle
+left_outer = { left_m = 0.150, turned_deg = 15.0, high = false }
+left = { left_m = 0.050, turned_deg = 0.0, high = false }
+right = { left_m = -0.050, turned_deg = 0.0, high = false }
+right_outer = { left_m = -0.150, turned_deg = -15.0, high = false }
+left_table = { left_m = 0.106, turned_deg = 0.0, high = true }
+right_table = { left_m = -0.106, turned_deg = 0.0, high = true }
+
+[lidar]
+step_deg = 1.0                     # between beams. A real C1 is finer, about 0.72
+max_m = 12.0
+noise_m = 0.015
+scan_s = 0.1                       # one turn
+
+# Desks and shelves: middle x, middle y, size x, size y. A desk stands on legs, leg_m thick.
+[[box]]
+name = "desk 1"
+at = [3.0, 2.6]
+size = [1.2, 0.6]
+leg_m = 0.05
+[[box]]
+name = "desk 2"
+at = [5.4, 2.6]
+size = [1.2, 0.6]
+leg_m = 0.05
+[[box]]
+name = "desk 3"
+at = [3.0, 4.4]
+size = [1.2, 0.6]
+leg_m = 0.05
+[[box]]
+name = "desk 4"
+at = [5.4, 4.4]
+size = [1.2, 0.6]
+leg_m = 0.05
+[[box]]
+name = "bookshelf"
+at = [7.8, 1.5]
+size = [0.4, 1.6]
+
+# People walk between these points and wait if the robot is in their way.
+[[person]]
+radius = 0.2
+speed_mps = 0.6
+path = [[1.2, 3.4], [6.8, 3.5], [6.8, 5.4], [1.2, 5.4]]

@@ -3,9 +3,39 @@
 Software for a one-meter-tall classroom robot on a Jetson Orin Nano. It runs fully offline.
 `SPEC.md` is the source of truth for what it does and in what order it gets built.
 
-Status: milestone 4 (personality), laptop half. `classbot run --profile sim` opens the face,
-turns on the webcam, and can hold a spoken conversation: persona, jokes from the joke book, an
-output filter, and a few actions the model can ask for. Driving comes once the robot is built.
+Status: milestones 5 (drive) and 6 (wander), laptop half. `classbot run --profile sim` opens the
+face, turns on the webcam, and can hold a spoken conversation: persona, jokes from the joke book,
+an output filter, and a few actions the model can ask for. Driving, the safety rules and roaming
+work in a simulated classroom. None of the driving code has run on the robot yet.
+
+## Watch it drive
+
+```
+classbot teleop --profile sim            # drive it yourself on a map of a pretend classroom
+classbot teleop --profile sim --wander   # let go of the keys and it roams by itself
+```
+
+Arrow keys or a gamepad drive while held. `X` or `Space` is the emergency stop and `C` clears it.
+The room is described in `config/sim_room.toml`.
+
+Before it can drive for real:
+
+- Calibrate `encoder_counts_per_rev` and check `track_width_m`. The 3D model has the drive wheels
+  0.482 m apart and the config says 0.410 m. TODO: measure on robot.
+- Write a driver for the range sensors. Until then the robot only moves with a person driving.
+- Fit six range sensors: four low on the front, with the outer two turned 15 degrees outward, and
+  two at table height. Sensors near the floor look under a desk. Each sensor's distance is
+  counted from the front of the base, because the chest sits behind it.
+- Fit both lidars, one low and one level at table height, then set their ports, positions and view
+  angles in `[lidar]` and switch `driver` to "rplidar" in `config/robot.toml`. That driver has only
+  been tested against a pretend serial port.
+- With both lidars working it roams in curves. If either one drops out it goes back to straight
+  lines and turning on the spot. Nothing looks straight behind it, and nothing sees things whose
+  edge is between the lidars' heights, such as a chair seat, except by their legs. In the map
+  window the green dots are what the lower lidar sees and the purple ones the upper.
+- "Stop" is only heard when the microphone is open (SPEC H1): in a conversation, or as
+  "robot, stop" from someone close and facing the robot. Keep the red button within reach.
+- Not built yet: the calibration command (D6), and turning to face the person who is talking.
 
 ## Quick start on a Mac
 

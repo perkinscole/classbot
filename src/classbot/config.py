@@ -38,12 +38,22 @@ class RobotConfig:
     wheel_diameter_m: float
     track_width_m: float
     encoder_counts_per_rev: int
+    front_m: float
+    rear_m: float
+    half_width_m: float
 
 
 @dataclass(frozen=True)
 class DriveConfig:
     port: str
     address: int
+    baud: int
+    serial_timeout_s: float
+    retry_s: float
+    odometry_hz: float
+    battery_hz: float
+    invert_left: bool
+    invert_right: bool
     driver: str = _choice("sim", "roboclaw")
 
 
@@ -56,6 +66,53 @@ class SafetyConfig:
     obstacle_stop_m: float
     battery_low_v: float
     battery_critical_v: float
+    battery_hysteresis_v: float
+    tick_ms: int
+    stop_word: str
+    stop_key: str
+    clear_key: str
+
+
+@dataclass(frozen=True)
+class RangeConfig:
+    period_ms: int
+    stale_ms: int
+    driver: str = _choice("none", "sim")
+
+
+@dataclass(frozen=True)
+class LidarConfig:
+    lower_port: str
+    upper_port: str
+    baud: int
+    turn_s: float
+    scan_timeout_s: float
+    retry_s: float
+    stale_ms: int
+    min_m: float
+    lower_ahead_m: float
+    lower_turned_deg: float
+    lower_view_deg: float
+    upper_ahead_m: float
+    upper_turned_deg: float
+    upper_view_deg: float
+    driver: str = _choice("none", "sim", "rplidar")
+
+
+@dataclass(frozen=True)
+class SimConfig:
+    room_file: str
+    battery_v: float
+    motor_lag_s: float
+
+
+@dataclass(frozen=True)
+class TeleopConfig:
+    period_ms: int
+    release_s: float
+    linear_mps: float
+    angular_rps: float
+    stick_deadzone: float
 
 
 @dataclass(frozen=True)
@@ -159,6 +216,24 @@ class FaceConfig:
 @dataclass(frozen=True)
 class BehaviorConfig:
     wander_enabled: bool
+    wander_after_s: float
+    wander_period_ms: int
+    wander_speed_mps: float
+    wander_turn_rps: float
+    wander_slow_m: float
+    wander_turn_m: float
+    wander_clear_m: float
+    wander_turn_min_s: float
+    wander_turn_max_s: float
+    wander_person_m: float
+    curve_margin_m: float
+    curve_swing_margin_m: float
+    curve_stop_m: float
+    curve_turn_m: float
+    curve_clear_m: float
+    curve_memory_s: float
+    curve_memory_m: float
+    curve_whim_chance: float
 
 
 @dataclass(frozen=True)
@@ -169,6 +244,10 @@ class Config:
     robot: RobotConfig
     drive: DriveConfig
     safety: SafetyConfig
+    range: RangeConfig
+    lidar: LidarConfig
+    sim: SimConfig
+    teleop: TeleopConfig
     vision: VisionConfig
     hearing: HearingConfig
     brain: BrainConfig

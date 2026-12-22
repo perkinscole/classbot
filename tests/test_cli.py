@@ -24,9 +24,16 @@ def test_run_with_unknown_profile_fails_with_a_message(capsys):
     assert "unknown profile" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("command", ["teleop", "doctor"])
-def test_later_commands_say_they_are_not_implemented(command, capsys):
-    assert main([command, "--profile", "sim"]) == 2
+@pytest.mark.parametrize("command", ["run", "teleop"])
+def test_the_robot_can_be_let_roam(command, caplog):
+    args = [command, "--config-dir", CONFIG_DIR, "--wander", "--duration", "0.3"]
+    with caplog.at_level("INFO", logger="classbot"):
+        assert main(args) == 0
+    assert "stopped cleanly" in caplog.text
+
+
+def test_later_commands_say_they_are_not_implemented(capsys):
+    assert main(["doctor", "--profile", "sim"]) == 2
     assert "not implemented yet" in capsys.readouterr().err
 
 

@@ -416,6 +416,31 @@ def test_a_question_said_with_the_wake_word_is_answered_at_once():
     assert len(transcriber.heard_seconds) == 1  # it stopped listening to think
 
 
+def test_robot_stop_reaches_safety_however_short_it_is():
+    async def main():
+        bus = Bus()
+        recorder = Recorder(bus, WakeHeard, Transcript)
+        hearing = Hearing(
+            bus,
+            hearing_config(),
+            FULL.root,
+            lambda: FakeMicrophone(SPEECH),
+            FakeTranscriber("Robot, stop!"),
+            stop_word=FULL.safety.stop_word,
+        )
+        task = asyncio.create_task(hearing.run())
+        bus.publish(StateChanged("IDLE", "WANDER"))  # it also listens while roaming
+        bus.publish(seen())
+        await wait_until(lambda: recorder.of(Transcript))
+        hearing.close()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await bus.stop()
+        assert "stop" in recorder.of(Transcript)[0].text
+
+    asyncio.run(main())
+
+
 def test_with_the_talk_key_only_the_microphone_stays_closed_when_idle():
     FakeMicrophone.opened = 0
 

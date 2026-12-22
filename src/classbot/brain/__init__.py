@@ -28,7 +28,8 @@ __all__ = ["Brain"]
 
 log = logging.getLogger(__name__)
 
-CONVERSATION_OVER_STATE = "IDLE"
+CONVERSATION_STATES = ("ATTEND", "CONVERSE")
+STOPPED = "STOPPED"
 
 
 class Brain:
@@ -83,7 +84,9 @@ class Brain:
             if self._reply is not None:
                 self._reply.cancel()
             self._reply = asyncio.create_task(self._answer(event.text))
-        elif isinstance(event, StateChanged) and event.to_state == CONVERSATION_OVER_STATE:
+        elif isinstance(event, StateChanged) and event.to_state not in CONVERSATION_STATES:
+            if event.to_state == STOPPED and self._reply is not None:
+                self._reply.cancel()  # after an emergency stop, do not carry on talking
             self.history.clear()  # B9
 
     async def _answer(self, heard: str) -> None:

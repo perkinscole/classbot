@@ -33,7 +33,8 @@ Software for a one-meter-tall classroom robot: it drives around a room, shows a 
 | USB speakerphone | USB audio (ALSA) | `hearing`, `voice` |
 | 5-inch 800x480 screen | DisplayPort via HDMI adapter | `face` |
 | 3S LiPo, 11.1 V nominal | read through RoboClaw main-battery voltage | `safety` |
-| Range sensors (not yet chosen, see section 12) | I2C or USB | `safety` |
+| Six VL53L1X (TOF400C) range sensors through a TCA9548A multiplexer | I2C | `safety` |
+| Two Slamtec RPLIDAR C1 lidars, one on the base and one on the chest at table height | USB serial, one adapter each | `lidar` |
 
 Robot geometry, used by `drive`: wheel diameter 85 mm, wheel track 410 mm. Encoder counts per wheel revolution depend on the motor bought and go in config.
 
@@ -53,6 +54,7 @@ One Python application, one process, `asyncio` event loop. Modules do not call e
                               └──► motion intent ─┐
  vision ──► person events ──► behavior ───────────┼──► safety ──► drive ──► RoboClaw
  range sensors ──────────────────────────────────►│
+ lidars ──► scans ──► behavior (planning only)    │
  battery voltage ────────────────────────────────►┘
 ```
 
@@ -71,6 +73,7 @@ One Python application, one process, `asyncio` event loop. Modules do not call e
 | `brain` | Persona prompt, conversation state, language-model calls, curated joke bank, content filter. |
 | `voice` | Text-to-speech and playback. Tells `hearing` when the robot is speaking. |
 | `face` | Full-screen animated face driven by expression events. |
+| `lidar` | Reads the two lidars and publishes a scan per turn. |
 | `behavior` | Top-level state machine: what the robot is doing right now. |
 | `teleop` | Keyboard and gamepad driving for testing and demos. |
 | `cli` | `classbot run`, `classbot teleop`, `classbot enroll`, `classbot forget`, `classbot doctor`. |
@@ -86,6 +89,7 @@ Each device module has an interface and two implementations, picked by config:
 | `Microphone` / `Speaker` | ALSA device by name | Laptop default audio, or WAV files in and out |
 | `Display` | Full-screen 800x480 | 800x480 window |
 | `RangeSensor` | Real sensors | Scripted distances |
+| `LidarDevice` | RPLIDAR C1 over USB serial | Scans of the simulated room |
 
 `classbot run --profile sim` must work on a laptop with no robot attached. This is the default development loop.
 
@@ -98,6 +102,7 @@ Each device module has an interface and two implementations, picked by config:
 | `Odometry` | `drive` | x, y, heading, wheel speeds |
 | `BatteryState` | `drive` | volts, level (`ok`, `low`, `critical`) |
 | `ObstacleState` | `safety` | nearest distance per sensor, blocked flag |
+| `LidarScan` | `lidar` | which lidar, when, where it sits, angle and distance of each echo |
 | `EStop` | `safety`, `teleop` | reason, latched flag |
 | `PersonSeen` | `vision` | track id, bounding box, distance estimate, name if enrolled |
 | `PersonLost` | `vision` | track id |
@@ -119,7 +124,7 @@ Each device module has an interface and two implementations, picked by config:
 | State | Entered when | What it does |
 | --- | --- | --- |
 | `IDLE` | startup, or nothing happening | Face idles and blinks. Motors stopped. |
-| `WANDER` | enabled and idle for a while | Slow roaming with obstacle avoidance. Off by default until the Wander milestone. |
+| `WANDER` | enabled and idle for a while | Slow roaming with obstacle avoidance. Off by default until the Wander milestone. In smooth curves while both lidars and the wheel sensors report, remembering what has gone out of view. Otherwise in straight lines, turning on the spot. |
 | `ATTEND` | a person is close and facing the robot, or the wake word is heard, or a reply has just been spoken | Stops, turns to face the person, listens. Returns to `IDLE` if nobody speaks. Outside this state `hearing` has the microphone open only to listen for the wake word, and only while a person is close and facing the robot (H1). |
 | `CONVERSE` | a transcript arrives | Thinks and speaks, then returns to `ATTEND` to listen for a follow-up. Returns to `IDLE` if the model fails. |
 | `TELEOP` | a gamepad or keyboard takes control | Human drives. Speech still works. |
@@ -245,6 +250,7 @@ classbot/
 │   ├── behavior.py
 │   ├── safety.py
 │   ├── teleop.py
+│   ├── lidar/        (interface, rplidar.py, sim.py)
 │   ├── drive/        (interface, roboclaw.py, sim.py, kinematics.py)
 │   ├── vision/       (interface, csi.py, webcam.py, detect.py, recognize.py)
 │   ├── hearing/      (interface, capture.py, wake.py, vad.py, stt.py)
@@ -347,15 +353,15 @@ The robot is not built yet, so the talking and seeing parts come first and are b
 
 ## 12. Open questions
 
-1. **Obstacle sensing.** The current parts list has no range sensors, and the camera alone is not enough to stop reliably for a chair leg or a foot. Wandering needs something added: for example three time-of-flight sensors across the front on the Jetson's I2C pins, plus a bumper switch. Until this is decided, the robot is teleop-only (rule S5).
+1. **Obstacle sensing.** Decided by the owner in December 2026: six VL53L1X range sensors, four low across the front and two at table height, and two RPLIDAR C1 lidars, one low on the base and one level at table height on the chest. The range sensors are what `safety` stops for (S4, S5). The lidars only help plan where to roam, and no safety rule depends on them. Nothing looks straight behind. Still open: a driver for the range sensors, whether to add a bumper switch, and where each part really sits. TODO: measure on robot: the `[lidar]` positions, view angles and serial ports, and the outline in `[robot]`.
 2. **Wake word.** Decided for now: saying "robot" or "classbot" wakes it (`wake_words` in config), found by speech-to-text while a person is close and facing the robot. The key in the face window still works as push to talk. Still open: whether the finished robot also gets a trained wake-word model (which could work without a face in view) or a push-to-talk button on the chest.
 3. **Robot name and persona.** Needed for `persona.md`, the wake word, and the package name.
 4. **Model choices.** Which language model, speech-to-text size, and voice fit together in 8 GB is decided by measurement in milestone 3.
 5. **Encoder resolution.** The motors ordered are 100:1 37D gearmotors with 64 CPR encoders and 6 mm D-shafts. Expected about 6,533 counts per wheel revolution (64 x 102.08, from Pololu's figures for this gearbox). TODO: measure on robot during calibration (D6); the config value stays 0 until then.
 6. **Student recognition.** Whether the district allows it at all, and under what consent process.
 7. **Tip-over.** Whether to add a tilt sensor that cuts the motors if the robot leans past a set angle.
-8. **Mapping.** Sensor decided: a Slamtec RPLIDAR C1 (360-degree 2D lidar, USB) has been ordered. Still open: which mapping approach, and where the lidar mounts so the body shell does not block it. TODO: measure on robot: its serial port name and mounting height. This also needs its own safety rules before the robot may drive itself to a place.
+8. **Mapping.** Sensor decided: a Slamtec RPLIDAR C1 (360-degree 2D lidar, USB) is owned and a second one has been decided on (item 1). Still open: which mapping approach. This also needs its own safety rules before the robot may drive itself to a place.
 9. **Understanding the environment.** What this should mean beyond finding faces: for example naming objects it sees, or describing the room when asked. A model that does this has to fit in the same 8 GB as everything else.
 10. **Status lights.** The owner wants lights inside the head that react to what the robot is doing (for example pulsing while it thinks). Needs an addressable light strip, a way to drive it from the Jetson, and a `lights` device with real and simulated drivers that follows the same events as the face. Not started. Until then a plain USB-powered strip is used, which the software does not control.
 11. **Curriculum knowledge base.** The owner teaches middle-school computer science and wants the robot to know the course material from his lesson repositories, and each week's homework. Open points: how the material gets onto the robot (it must be copied in ahead of time; no network calls at runtime), how the brain looks it up within the 8 GB memory budget, and how homework for the week is entered. It holds lesson content only: never student names, grades or student work. Not started.
-12. **Body shell.** The frame is 2020 aluminum extrusion with an outer shell and clear polycarbonate around the head so students can see the computer. The current shell design ("retro": a 3D-printed skeleton with 1 mm aluminum sheets screwed on as the skin; skirt around the base, 360 x 260 mm body around the masts, head with clear windows) is in `hardware/` with an assembly manual; it is drawn from the built frame's measurements and has not been printed or cut. The earlier all-printed tiled design is kept in `hardware/tiled/`. Every sheet edge must sit in a printed step, under the lid or under rubber trim. Sizes that depend on bought parts not yet measured are marked `TODO measure` in `hardware/robot.scad`. The model places the lidar on the front of the skirt lid; that position is a proposal, not a decision (item 8). The shell must leave the Jetson's fan open to air, must not block the camera, microphone or range sensors, and must have no sharp edges or pinch points.
+12. **Body shell.** The frame is 2020 aluminum extrusion with an outer shell and clear polycarbonate around the head so students can see the computer. The current shell design ("retro": a 3D-printed skeleton with 1 mm aluminum sheets screwed on as the skin; skirt around the base, 360 x 260 mm body around the masts, head with clear windows) is in `hardware/` with an assembly manual; it is drawn from the built frame's measurements and has not been printed or cut. The earlier all-printed tiled design is kept in `hardware/tiled/`. Every sheet edge must sit in a printed step, under the lid or under rubber trim. Sizes that depend on bought parts not yet measured are marked `TODO measure` in `hardware/robot.scad`. The December 2026 3D model puts one lidar on the front of the base lid and one on a shelf on the chest sheet; neither has been built. The shell must leave the Jetson's fan open to air, must not block the camera, microphone or range sensors, and must have no sharp edges or pinch points.
