@@ -18,6 +18,8 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
+import numpy as np
+
 _STEP_S = 0.01
 _RAYS = 9  # how finely each sensor looks across its view
 _PERSON_WAIT_M = 0.4  # people leave this much room between themselves and the robot
@@ -109,12 +111,18 @@ class SimWorld:
     sensors: dict[str, Mount]
     boxes: list[Box] = field(default_factory=list)
     people: list[Person] = field(default_factory=list)
+    lidar_step_rad: float = math.radians(1)
+    lidar_max_m: float = 12.0
+    lidar_noise_m: float = 0.0
+    scan_s: float = 0.1
+    """How long a lidar takes for one turn."""
     touching: set[str] = field(default_factory=set)
     contacts: list[str] = field(default_factory=list)
     """Names of things the robot has run into, in order."""
 
     def __post_init__(self) -> None:
         self._lock = threading.Lock()
+        self._rng = np.random.default_rng(0)
         self._low = [part for b in self.boxes for part in (b.legs() if b.leg_m else [b])]
 
     @classmethod
@@ -122,7 +130,7 @@ class SimWorld:
         with path.open("rb") as f:
             raw = tomllib.load(f)
         x, y, degrees = raw["start"]
-        robot, sensors = raw["robot"], raw["sensors"]
+        robot, sensors, lidar = raw["robot"], raw["sensors"], raw["lidar"]
         people = []
         for person in raw.get("person", []):
             points = [tuple(p) for p in person["path"]]
@@ -147,6 +155,10 @@ class SimWorld:
                 for b in raw.get("box", [])
             ],
             people=people,
+            lidar_step_rad=math.radians(lidar["step_deg"]),
+            lidar_max_m=lidar["max_m"],
+            lidar_noise_m=lidar["noise_m"],
+            scan_s=lidar["scan_s"],
         )
 
     def advance(self, dt: float, linear: float, angular: float) -> None:
@@ -171,6 +183,42 @@ class SimWorld:
         to reach anything. Infinity means nothing within its range."""
         with self._lock:
             return {name: self._read(mount) for name, mount in self.sensors.items()}
+
+    def scan(self, ahead: float, high: bool, view: float) -> list[tuple[float, float]]:
+        """What a lidar on the middle line sees: radians to the left of straight ahead, and
+        meters. It looks `view` to each side. Directions with no echo are left out."""
+        beams = np.arange(-view, view + 1e-9, self.lidar_step_rad)
+        with self._lock:
+            ox, oy = self._to_room(ahead, 0.0)
+            dx, dy = np.cos(self.heading + beams), np.sin(self.heading + beams)
+            dx, dy = np.where(dx == 0, 1e-12, dx), np.where(dy == 0, 1e-12, dy)
+            width, depth = self.size
+            far = np.minimum(
+                ((dx > 0) * width - ox) / dx,
+                ((dy > 0) * depth - oy) / dy,
+            )
+            for box in self.boxes if high else self._low:
+                a = (box.x - box.w / 2 - ox) / dx, (box.x + box.w / 2 - ox) / dx
+                b = (box.y - box.h / 2 - oy) / dy, (box.y + box.h / 2 - oy) / dy
+                enter = np.maximum(np.minimum(*a), np.minimum(*b))
+                leave = np.minimum(np.maximum(*a), np.maximum(*b))
+                hit = (enter <= leave) & (leave > 0)
+                far = np.where(hit, np.minimum(far, np.maximum(enter, 0)), far)
+            for person in self.people:
+                cx, cy = person.x - ox, person.y - oy
+                along = cx * dx + cy * dy
+                inside = person.radius**2 - (cx * cx + cy * cy - along * along)
+                hit = (inside > 0) & (along > 0)
+                far = np.where(hit, np.minimum(far, along - np.sqrt(np.maximum(inside, 0))), far)
+            far = far + self._rng.normal(0, self.lidar_noise_m, len(far))
+        seen = (far > 0) & (far < self.lidar_max_m)
+        return list(zip(beams[seen].tolist(), far[seen].tolist(), strict=True))
+
+    def echoes(self, ahead: float, high: bool, view: float) -> list[tuple[float, float]]:
+        """The same scan as places in the room, for drawing."""
+        seen = self.scan(ahead, high, view)
+        with self._lock:
+            return [self._to_room(ahead + d * math.cos(b), d * math.sin(b)) for b, d in seen]
 
     def outline(self, part: Outline | None = None) -> list[tuple[float, float]]:
         """The four corners of the base, or of another part, for drawing and finding contacts."""

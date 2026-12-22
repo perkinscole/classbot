@@ -38,6 +38,9 @@ class RobotConfig:
     wheel_diameter_m: float
     track_width_m: float
     encoder_counts_per_rev: int
+    front_m: float
+    rear_m: float
+    half_width_m: float
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,25 @@ class RangeConfig:
     period_ms: int
     stale_ms: int
     driver: str = _choice("none", "sim")
+
+
+@dataclass(frozen=True)
+class LidarConfig:
+    lower_port: str
+    upper_port: str
+    baud: int
+    turn_s: float
+    scan_timeout_s: float
+    retry_s: float
+    stale_ms: int
+    min_m: float
+    lower_ahead_m: float
+    lower_turned_deg: float
+    lower_view_deg: float
+    upper_ahead_m: float
+    upper_turned_deg: float
+    upper_view_deg: float
+    driver: str = _choice("none", "sim", "rplidar")
 
 
 @dataclass(frozen=True)
@@ -204,6 +226,14 @@ class BehaviorConfig:
     wander_turn_min_s: float
     wander_turn_max_s: float
     wander_person_m: float
+    curve_margin_m: float
+    curve_swing_margin_m: float
+    curve_stop_m: float
+    curve_turn_m: float
+    curve_clear_m: float
+    curve_memory_s: float
+    curve_memory_m: float
+    curve_whim_chance: float
 
 
 @dataclass(frozen=True)
@@ -215,6 +245,7 @@ class Config:
     drive: DriveConfig
     safety: SafetyConfig
     range: RangeConfig
+    lidar: LidarConfig
     sim: SimConfig
     teleop: TeleopConfig
     vision: VisionConfig

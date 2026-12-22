@@ -9,8 +9,8 @@ start = [1.5, 1.2, 0.0]            # x, y, heading of the point between the driv
 front_m = 0.227
 rear_m = 0.230
 half_width_m = 0.268
-[robot.body]                       # what would meet a tabletop
-front_m = 0.070
+[robot.body]                       # what would meet a tabletop, with the upper lidar's shelf
+front_m = 0.141
 rear_m = 0.190
 half_width_m = 0.180
 
@@ -29,6 +29,12 @@ right = { left_m = -0.050, turned_deg = 0.0, high = false }
 right_outer = { left_m = -0.150, turned_deg = -15.0, high = false }
 left_table = { left_m = 0.106, turned_deg = 0.0, high = true }
 right_table = { left_m = -0.106, turned_deg = 0.0, high = true }
+
+[lidar]
+step_deg = 1.0                     # between beams. A real C1 is finer, about 0.72
+max_m = 12.0
+noise_m = 0.015
+scan_s = 0.1                       # one turn
 
 # Desks and shelves: middle x, middle y, size x, size y. A desk stands on legs, leg_m thick.
 [[box]]

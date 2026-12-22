@@ -6,6 +6,9 @@ driver = "sim"
 [range]
 driver = "sim"
 
+[lidar]
+driver = "sim"
+
 [vision]
 driver = "webcam"
 

@@ -59,6 +59,20 @@ class ObstacleState(Event):
 
 
 @dataclass(frozen=True)
+class LidarScan(Event):
+    """What one lidar saw in one turn. Used to plan a path, never to decide a stop."""
+
+    lidar: str
+    taken_at: float
+    """Event loop time in the middle of the turn."""
+    ahead_m: float
+    """How far the lidar sits in front of the point between the drive wheels."""
+    points: tuple[tuple[float, float], ...]
+    """Radians to the left of straight ahead and meters, in order of angle. A direction that
+    gave no echo is left out."""
+
+
+@dataclass(frozen=True)
 class EStop(Event):
     reason: str
     latched: bool
