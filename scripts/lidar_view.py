@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 import webbrowser
-from collections import deque
+from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -40,7 +40,7 @@ MIN_M = 0.05  # closer than this is not a real echo
 HZ_OK = (8.0, 12.0)  # turns a second
 SAMPLES_PER_S = 5000
 
-JUMP_DEG = 20  # neighboring samples are under a degree apart, so more is a misread
+AGREE = 8  # this many samples in a row must look right before the first is believed
 USB_CHIP = 0x10C4  # Silicon Labs, who make the CP210x chip on the C1's USB adapter
 ENV_DIR = Path.home() / ".classbot-lidar-view"
 
@@ -80,6 +80,8 @@ class C1:
         self._buffer = bytearray()
         self._turn: list[tuple[float, float]] | None = None  # None until a turn begins
         self._angle = 0.0
+        self._seen: Counter = Counter()
+        self._raw = b""
         self.misread = 0  # turns thrown away because bytes were lost
 
     def start(self) -> dict:
@@ -99,30 +101,57 @@ class C1:
         }
 
     def read_turn(self, timeout_s: float) -> list[tuple[float, float]]:
-        """One full turn: degrees clockwise from its zero, and meters (0 for no echo)."""
+        """One full turn: degrees clockwise from its zero, and meters (0 for no echo).
+
+        A turn ends where the angle passes zero. The lidar also flags the first sample of a
+        turn, but the flag need not fall exactly on zero, so it is only counted.
+        """
+        self._seen = Counter(bytes=len(self._buffer))
+        self._raw = bytes(self._buffer[-60:])
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            while len(self._buffer) >= SAMPLE:
-                sample = parse_sample(self._buffer[:SAMPLE])
-                if sample is None or not self._follows(*sample[:2]):
+            while len(self._buffer) >= SAMPLE * AGREE:
+                ahead = [
+                    parse_sample(self._buffer[i : i + SAMPLE])
+                    for i in range(0, SAMPLE * AGREE, SAMPLE)
+                ]
+                if None in ahead:
                     # A byte was lost. Slide along until it fits, and drop this turn.
                     del self._buffer[0]
+                    self._seen["skipped"] += 1
                     self.misread += self._turn is not None
                     self._turn = None
                     continue
                 del self._buffer[:SAMPLE]
-                begins, self._angle, meters = sample
-                done = self._turn if begins else None
-                if begins:
-                    self._turn = []
+                flagged, angle, meters = ahead[0]
+                self._seen["samples"] += 1
+                self._seen["flags"] += flagged
+                self._seen["echoes"] += meters > 0
+                passed_zero = abs(angle - self._angle) > 180
+                self._angle = angle
+                done = None
+                # The angle can waver as it passes zero, so a turn of a few samples is not one.
+                if passed_zero and (self._turn is None or len(self._turn) >= 50):
+                    done, self._turn = self._turn, []
                 if self._turn is not None:
-                    self._turn.append((self._angle % 360, meters))
+                    self._turn.append((angle % 360, meters))
                 if done:
                     return done
             self._fill()
-        raise LidarError(
-            "The lidar answered but is not sending measurements. If it is not spinning, it may "
-            "not be getting enough power: plug it straight into the computer, not into a hub."
+        raise LidarError(self._why_no_turn())
+
+    def _why_no_turn(self) -> str:
+        seen = self._seen
+        if not seen["bytes"]:
+            return (
+                "The lidar answered but is not sending measurements. If it is not spinning, it "
+                "may not be getting enough power: plug it straight into the computer, not a hub."
+            )
+        return (
+            "The lidar is sending data, but this program could not make a full turn out of it. "
+            f"Please send this line to Claude: {seen['bytes']} bytes, {seen['samples']} samples, "
+            f"{seen['skipped']} skipped, {seen['flags']} flags, {seen['echoes']} echoes, "
+            f"last angle {self._angle:.1f}, data {self._raw.hex()}"
         )
 
     def close(self) -> None:
@@ -132,11 +161,6 @@ class C1:
             self._port.flush()
         with contextlib.suppress(Exception):
             self._port.close()
-
-    def _follows(self, begins: bool, angle: float) -> bool:
-        if self._turn is None:
-            return True
-        return abs(angle - self._angle + (360 if begins else 0)) < JUMP_DEG
 
     def _ask(self, request: bytes, reply: bytes, size: int) -> bytes:
         self._port.write(request)
@@ -166,9 +190,12 @@ class C1:
 
     def _fill(self) -> None:
         try:
-            self._buffer += self._port.read(max(1, self._port.in_waiting))
+            got = self._port.read(max(1, self._port.in_waiting))
         except Exception as exc:
             raise LidarError(f"Lost the connection. Was it unplugged? ({exc})") from exc
+        self._buffer += got
+        self._seen["bytes"] += len(got)
+        self._raw = (self._raw + got)[-60:]  # only for explaining a failure
 
 
 # --- finding and opening it ---
@@ -406,6 +433,7 @@ class Watcher:
         self._stop = threading.Event()
         self._news = threading.Condition()
         self._number = 0
+        self._found = ""
         self._latest: dict = {"state": "starting", "demo": demo}
         self._thread = threading.Thread(target=self._run, daemon=True)
 
@@ -442,9 +470,10 @@ class Watcher:
                 self._watch()
             except LidarError as exc:
                 self._show(state="error", message=str(exc))
-                if str(exc) != said:
+                kind = str(exc).partition(":")[0]  # the rest can differ every time
+                if kind != said:
                     print(f"\n!!  {exc}\n    Trying again every 2 seconds. Ctrl-C to quit.")
-                said = str(exc)
+                said = kind
                 self._stop.wait(2)
             else:
                 said = None
@@ -453,11 +482,14 @@ class Watcher:
         lidar = C1(self._open())
         try:
             info = lidar.start()
-            print(f"Found it: {info['model']}, firmware {info['firmware']}. Starting to spin.")
+            found = f"Found it: {info['model']}, firmware {info['firmware']}. Starting to spin."
+            if found != self._found:  # say it once, not on every try
+                print(found)
+                self._found = found
             times: deque[float] = deque(maxlen=self.WINDOW + 1)
             turns = 0
             while not self._stop.is_set():
-                turn = lidar.read_turn(2.0 if turns else 6.0)  # it takes a moment to spin up
+                turn = lidar.read_turn(2.0 if turns else 10.0)  # it takes a moment to spin up
                 turns += 1
                 times.append(time.monotonic())
                 if len(times) < 3:
@@ -786,7 +818,6 @@ def main() -> None:
         if args.demo:
             return PretendPort()
         name = args.port or choose_port(usb_ports())
-        print(f"Opening {name}")
         return open_port(name, args.baud)
 
     watcher = Watcher(opener, args.demo)

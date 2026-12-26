@@ -107,7 +107,8 @@ python3 scripts/lidar_view.py --demo   # the same view with pretend data, no lid
 It shows a map from above, the nearest thing, and checks on the speed and data. It needs only
 `pyserial`, and offers to install a private copy the first time. If it cannot tell which port is
 the lidar, `--list` shows them and `--port` picks one. Press Ctrl-C to stop the lidar. Nothing it
-sees is saved. Slamtec's datasheet and protocol were followed, but it has not met a real C1 yet.
+sees is saved. It was written from Slamtec's datasheet and protocol. A real C1 answers it
+and spins; the live map has not been confirmed on one yet.
 
 ## Configuration
 

@@ -36,7 +36,7 @@ def circle(**odd):
 
 
 def test_it_reads_what_the_lidar_is_and_one_whole_turn():
-    port = ScriptedPort(circle()[-15:] + circle(at90=2.0, at180=0.0) + circle()[:5])
+    port = ScriptedPort(circle()[-75:] + circle(at90=2.0, at180=0.0) + circle())
     lidar = view.C1(port)
     info = lidar.start()
     assert (info["model"], info["firmware"], info["health"]) == ("RPLIDAR C1M1", "1.01", 0)
@@ -48,7 +48,7 @@ def test_it_reads_what_the_lidar_is_and_one_whole_turn():
 
 
 def test_left_over_bytes_before_an_answer_are_skipped():
-    port = ScriptedPort(circle() + circle()[:5])
+    port = ScriptedPort(circle())
     port.reset_input_buffer = lambda: port._out.extend(circle()[:33])
     lidar = view.C1(port)
     assert lidar.start()["model"] == "RPLIDAR C1M1"
@@ -57,11 +57,27 @@ def test_left_over_bytes_before_an_answer_are_skipped():
 @pytest.mark.parametrize("lost", range(50, 60))
 def test_a_turn_with_a_lost_byte_is_dropped_and_counted(lost):
     whole = circle()
-    lidar = view.C1(ScriptedPort(whole + whole[:lost] + whole[lost + 1 :] + whole * 2 + whole[:5]))
+    damaged = whole[:lost] + whole[lost + 1 :]
+    lidar = view.C1(ScriptedPort(whole * 2 + damaged + whole * 3))
     lidar.start()
     turns = [lidar.read_turn(0.3) for _ in range(3)]
     assert all(len(t) == 72 and {m for _, m in t} == {1.0} for t in turns)
     assert lidar.misread == 1
+
+
+@pytest.mark.parametrize("late", [-3, -1, 1, 3])
+def test_the_flag_for_a_new_turn_need_not_fall_on_zero(late):
+    turn = b"".join(view.encode_sample(i * 5, 1.0, i == late % 72) for i in range(72))
+    lidar = view.C1(ScriptedPort(turn * 4))
+    lidar.start()
+    assert [len(lidar.read_turn(0.3)) for _ in range(2)] == [72, 72]
+
+
+def test_data_it_cannot_use_is_described():
+    lidar = view.C1(ScriptedPort(bytes(100)))
+    lidar.start()
+    with pytest.raises(view.LidarError, match="100 bytes, 0 samples, .* data 0000"):
+        lidar.read_turn(0.1)
 
 
 def test_silence_is_explained():
