@@ -95,6 +95,20 @@ ruff check . && ruff format .
 
 No robot hardware is needed. The `sim` profile uses simulated devices.
 
+## Testing the lidar
+
+Plug the RPLIDAR C1's USB adapter into a Mac, a Linux laptop or the Jetson, then:
+
+```
+python3 scripts/lidar_view.py          # finds it, starts it, opens a live map in the browser
+python3 scripts/lidar_view.py --demo   # the same view with pretend data, no lidar needed
+```
+
+It shows a map from above, the nearest thing, and checks on the speed and data. It needs only
+`pyserial`, and offers to install a private copy the first time. If it cannot tell which port is
+the lidar, `--list` shows them and `--port` picks one. Press Ctrl-C to stop the lidar. Nothing it
+sees is saved. Slamtec's datasheet and protocol were followed, but it has not met a real C1 yet.
+
 ## Configuration
 
 `config/default.toml` holds every setting. `config/sim.toml` and `config/robot.toml` override only
